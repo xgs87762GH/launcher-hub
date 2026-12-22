@@ -1,0 +1,319 @@
+name: Release
+
+# Every push to main, every tag and every pull request builds the installer and
+# runs the full regression suite. A v* tag additionally publishes a stable
+# GitHub release. A push to main refreshes the moving `draft` prerelease so the
+# newest build is always downloadable without cutting a version.
+#
+# Signing is optional and driven by repository secrets:
+#   SIGN_PFX_BASE64 / SIGN_PFX_PASSWORD / SIGN_PFX_THUMBPRINT
+# WINDOWS_SIGNING_KEY / WINDOWS_SIGNING_PASSWORD are accepted as aliases so an
+# existing Windows signing setup can be reused unchanged. With no certificate
+# the build is explicitly reported as unsigned; it never fails silently.
+#
+# Local equivalent: .\tools\release.ps1 -Bump patch
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  GH_REPO: ${{ github.repository }}
+  LAUNCHER_HUB_SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 || secrets.WINDOWS_SIGNING_KEY }}
+  LAUNCHER_HUB_SIGN_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD || secrets.WINDOWS_SIGNING_PASSWORD }}
+  LAUNCHER_HUB_SIGN_THUMBPRINT: ${{ secrets.SIGN_PFX_THUMBPRINT }}
+
+jobs:
+  windows:
+    name: Build, test and publish
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        id: version
+        run: |
+          $text = Get-Content 'src\Core\HubInfo.cs' -Raw
+          if ($text -notmatch 'Version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"') {
+              throw 'cannot read Version from src\Core\HubInfo.cs'
+          }
+          $version = $Matches[1]
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+          Write-Host "version: $version"
+
+      - name: Check tag and version agree
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $expected = '${{ steps.version.outputs.tag }}'
+          if ($tag -ne $expected) {
+              throw "tag $tag does not match $expected (bump HubInfo.cs and both AssemblyInfo.cs files first)"
+          }
+          Write-Host "tag $tag matches the source version"
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Avalonia solution
+        id: avalonia-build
+        shell: pwsh
+        run: |
+          dotnet restore LauncherHub.slnx
+          if ($LASTEXITCODE -ne 0) { throw 'Avalonia restore failed' }
+          dotnet build LauncherHub.slnx -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) { throw 'Avalonia build failed' }
+
+      - name: Avalonia Core tests
+        id: avalonia-core
+        shell: pwsh
+        run: |
+          dotnet test tests\LauncherHub.Core.Tests\LauncherHub.Core.Tests.csproj -c Release --no-build --no-restore --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { throw 'Avalonia Core tests failed' }
+
+      - name: Avalonia App tests
+        id: avalonia-app
+        shell: pwsh
+        run: |
+          dotnet test tests\LauncherHub.App.Tests\LauncherHub.App.Tests.csproj -c Release --no-build --no-restore --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { throw 'Avalonia App tests failed' }
+
+      - name: Publish Avalonia preview bundles
+        id: avalonia-publish
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $rids = @('win-x64', 'linux-x64', 'osx-arm64')
+          foreach ($rid in $rids) {
+              & .\tools\publish-avalonia.ps1 -Runtime $rid -DotNet dotnet
+              if ($LASTEXITCODE -ne 0) { throw "Avalonia publish failed for $rid" }
+              $dir = Join-Path 'dist' "launcher-hub-$version-avalonia-$rid"
+              $zip = Join-Path 'dist' "launcher-hub-$version-avalonia-$rid.zip"
+              if (Test-Path $zip) { Remove-Item $zip -Force }
+              Compress-Archive -Path (Join-Path $dir '*') -DestinationPath $zip -CompressionLevel Optimal
+              Write-Host ("{0}  {1:N2} MB" -f (Split-Path -Leaf $zip), ((Get-Item $zip).Length / 1MB))
+          }
+
+      - name: Build installer
+        id: build
+        run: |
+          $sign = [bool]$env:LAUNCHER_HUB_SIGN_PFX_BASE64 -or [bool]$env:LAUNCHER_HUB_SIGN_THUMBPRINT
+          if ($sign) {
+              Write-Host 'signing certificate configured; the installer and its payload will be signed'
+              .\build.ps1 -Target setup -Sign
+          }
+          else {
+              Write-Warning 'no signing certificate configured; this build is unsigned'
+              .\build.ps1 -Target setup
+          }
+          "signing=$($sign.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Build portable zip
+        id: build-portable
+        run: .\tools\make-portable.ps1 -SkipBuild
+
+      - name: Verify artifacts
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $setup = Join-Path 'dist' "launcher-hub-$version-setup.exe"
+          $portable = Join-Path 'dist' "launcher-hub-$version-portable.zip"
+          $expected = @($setup, $portable, "dist\launcher-hub-$version-avalonia-win-x64.zip", "dist\launcher-hub-$version-avalonia-linux-x64.zip", "dist\launcher-hub-$version-avalonia-osx-arm64.zip")
+          foreach ($path in $expected) {
+              if (-not (Test-Path $path)) { throw "missing artifact: $path" }
+              $item = Get-Item $path
+              Write-Host ("{0}  {1:N2} MB" -f $item.Name, ($item.Length / 1MB))
+          }
+          $cliVersion = (& .\bin\hub-cli.exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'hub-cli --version failed' }
+          if ($cliVersion -notmatch [regex]::Escape($version)) {
+              throw "hub-cli reports '$cliVersion', expected $version"
+          }
+          $fileVersion = (Get-Item 'bin\hub.exe').VersionInfo.FileVersion
+          if ($fileVersion -notlike "$version.*") {
+              throw "hub.exe file version '$fileVersion' does not start with $version"
+          }
+          if ('${{ steps.build.outputs.signing }}' -eq 'true') {
+              & .\tools\sign.ps1 -Path @($setup, 'bin\hub.exe', 'bin\hub-cli.exe') -VerifyOnly -RequireSigned
+              if ($LASTEXITCODE -ne 0) { throw 'signed build contains an unsigned artifact' }
+          }
+          else {
+              Write-Warning 'unsigned build: Windows SmartScreen will warn on first run'
+          }
+
+      - name: Smoke tests
+        id: smoke
+        run: .\tests\smoke.ps1
+
+      - name: Dashboard layout tests
+        id: dashboard
+        run: .\tests\dashboard.ps1
+
+      - name: UI control tests
+        id: ui
+        run: .\tests\ui.ps1
+
+      - name: Log viewer tests
+        id: log
+        run: .\tests\log.ps1
+
+      - name: App editor tests
+        id: editor
+        run: .\tests\editor.ps1
+
+      - name: Update checker tests
+        id: update
+        run: .\tests\update.ps1
+
+      - name: Installer tests
+        id: installer
+        run: .\tests\installer.ps1
+
+      - name: Release tooling tests
+        id: release
+        run: .\tests\release.ps1
+
+      - name: Write checksums
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $files = @(
+              (Join-Path 'dist' "launcher-hub-$version-setup.exe"),
+              (Join-Path 'dist' "launcher-hub-$version-portable.zip")
+          ) + @(Get-ChildItem 'dist' -Filter "launcher-hub-$version-avalonia-*.zip" | Sort-Object Name | ForEach-Object { $_.FullName })
+          $lines = foreach ($file in $files) {
+              $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+              "$hash  $(Split-Path -Leaf $file)"
+          }
+          $target = Join-Path $PWD 'dist\SHA256SUMS.txt'
+          [IO.File]::WriteAllLines($target, $lines, (New-Object System.Text.UTF8Encoding($false)))
+          Get-Content $target
+
+      - name: Write release notes
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF_NAME } else { 'draft' }
+          $notes = Join-Path $PWD 'release-notes.md'
+          if ($tag -eq 'draft') {
+              & .\tools\release-notes.ps1 -Version $version -Tag $tag -Output $notes -Draft
+          }
+          else {
+              & .\tools\release-notes.ps1 -Version $version -Tag $tag -Output $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'release notes generation failed' }
+          Get-Content $notes -Encoding UTF8
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-hub-${{ steps.version.outputs.version }}
+          path: |
+            dist/launcher-hub-*-setup.exe
+            dist/launcher-hub-*-portable.zip
+            dist/launcher-hub-*-avalonia-*.zip
+            dist/SHA256SUMS.txt
+            release-notes.md
+          if-no-files-found: error
+
+      - name: Publish stable release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = '${{ github.ref_name }}'
+          $title = "Launcher Hub $version"
+          $assets = @(
+              (Join-Path $PWD "dist\launcher-hub-$version-setup.exe"),
+              (Join-Path $PWD "dist\launcher-hub-$version-portable.zip")
+          ) + @(Get-ChildItem 'dist' -Filter "launcher-hub-$version-avalonia-*.zip" | Sort-Object Name | ForEach-Object { $_.FullName }) + @(
+              (Join-Path $PWD 'dist\SHA256SUMS.txt')
+          )
+          $notes = Join-Path $PWD 'release-notes.md'
+
+          gh release view $tag --json isDraft 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+              Write-Host "release $tag already exists; refreshing assets and notes"
+              gh release upload $tag $assets --clobber
+              gh release edit $tag --title $title --notes-file $notes
+              $draft = gh release view $tag --json isDraft --jq '.isDraft'
+              if ($draft -eq 'true') { gh release edit $tag --draft=false }
+          }
+          else {
+              gh release create $tag $assets --verify-tag --title $title --notes-file $notes
+          }
+
+      - name: Publish draft build
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $assets = @(
+              (Join-Path $PWD "dist\launcher-hub-$version-setup.exe"),
+              (Join-Path $PWD "dist\launcher-hub-$version-portable.zip")
+          ) + @(Get-ChildItem 'dist' -Filter "launcher-hub-$version-avalonia-*.zip" | Sort-Object Name | ForEach-Object { $_.FullName }) + @(
+              (Join-Path $PWD 'dist\SHA256SUMS.txt')
+          )
+          $notes = Join-Path $PWD 'release-notes.md'
+
+          gh release view draft --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+              gh release delete draft --yes --cleanup-tag
+          }
+          else {
+              git push origin :refs/tags/draft 2>$null
+          }
+
+          gh release create draft $assets `
+              --target $env:GITHUB_SHA `
+              --title "Launcher Hub draft" `
+              --notes-file $notes `
+              --prerelease `
+              --latest=false
+
+      - name: Job summary
+        if: always()
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $signing = '${{ steps.build.outputs.signing }}'
+          $lines = @(
+              '## Launcher Hub ' + $version,
+              '',
+              '| Step | Result |',
+              '|---|---|',
+              '| build.ps1 -Target setup | ' + '${{ steps.build.outcome }}' + ' |',
+              '| portable zip | ' + '${{ steps.build-portable.outcome }}' + ' |',
+              '| Avalonia build | ' + '${{ steps.avalonia-build.outcome }}' + ' |',
+              '| Avalonia Core tests | ' + '${{ steps.avalonia-core.outcome }}' + ' |',
+              '| Avalonia App tests | ' + '${{ steps.avalonia-app.outcome }}' + ' |',
+              '| Avalonia bundles | ' + '${{ steps.avalonia-publish.outcome }}' + ' |',
+              '| smoke | ' + '${{ steps.smoke.outcome }}' + ' |',
+              '| dashboard | ' + '${{ steps.dashboard.outcome }}' + ' |',
+              '| ui | ' + '${{ steps.ui.outcome }}' + ' |',
+              '| update checker | ' + '${{ steps.update.outcome }}' + ' |',
+              '| installer | ' + '${{ steps.installer.outcome }}' + ' |',
+              '| release tooling | ' + '${{ steps.release.outcome }}' + ' |',
+              '',
+              'Signed: **' + $signing + '**'
+          )
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8

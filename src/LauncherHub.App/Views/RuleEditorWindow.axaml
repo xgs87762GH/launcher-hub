@@ -1,0 +1,131 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LauncherHub.App.Views.RuleEditorWindow"
+        Title="规则编辑"
+        Width="700" Height="780" MinWidth="600" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource LhBgBrush}">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Margin="26,22,26,12" Spacing="4">
+      <TextBlock x:Name="TitleText" Text="新建规则" Classes="page-title" />
+      <TextBlock Text="规则由后台自动化运行时每 5 秒评估一次；保存后立即写入配置并校验。" Classes="page-subtitle" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="26,4,26,18" Spacing="14">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="基本信息" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="名称" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="优先级" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" x:Name="PriorityBox" PlaceholderText="50" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="触发器" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="TriggerBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="时间段 · window" />
+                <ComboBoxItem Content="时刻 · clock" />
+                <ComboBoxItem Content="进程 · process" />
+                <ComboBoxItem Content="闲置 · idle" />
+                <ComboBoxItem Content="系统启动 · hub-start" />
+                <ComboBoxItem Content="手动 · manual" />
+              </ComboBox>
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="启用" Classes="label" VerticalAlignment="Center" />
+              <CheckBox Grid.Row="3" Grid.Column="1" x:Name="EnabledBox" Content="启用这条规则" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="触发条件" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="星期" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="0" Grid.Column="1" x:Name="DaysBox" PlaceholderText="*、weekdays、weekend 或 mon,wed,fri" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="开始 / 结束" Classes="label" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="StartBox" Width="110" PlaceholderText="09:00" />
+                <TextBox x:Name="EndBox" Width="110" PlaceholderText="18:00" />
+              </StackPanel>
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="时刻" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" Grid.Column="1" x:Name="AtBox" PlaceholderText="HH:mm" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="闲置分钟" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="AfterBox" PlaceholderText="1..1440" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="进程名" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" x:Name="ImageBox" PlaceholderText="例如 obs64 或 notepad.exe" />
+              <CheckBox Grid.Row="5" Grid.Column="1" x:Name="AppearBox" Content="进程出现时触发（关闭表示消失时触发）" />
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="所属场景" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="6" Grid.Column="1" x:Name="SceneBox" PlaceholderText="仅手动规则使用，可留空" />
+              <TextBlock Grid.Row="7" Grid.Column="1" Classes="muted" Text="窗口、进程和闲置触发需要填写期望状态；时刻触发可填写动作或期望状态。" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="动作与目标" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="期望状态" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="0" Grid.Column="1" x:Name="DesiredBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="不指定" />
+                <ComboBoxItem Content="运行 · running" />
+                <ComboBoxItem Content="停止 · stopped" />
+              </ComboBox>
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="动作" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ActionBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="不指定" />
+                <ComboBoxItem Content="start" />
+                <ComboBoxItem Content="stop" />
+                <ComboBoxItem Content="restart" />
+                <ComboBoxItem Content="run" />
+              </ComboBox>
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="离开时" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="ExitBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="保持 · leave" />
+                <ComboBoxItem Content="停止自动化启动的实例 · stop" />
+              </ComboBox>
+            </Grid>
+            <TextBlock Text="目标应用" Classes="label" />
+            <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="TargetPanel" Spacing="4" />
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="保护条件与失败限制" Classes="section-title" />
+            <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="来源限制" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="0" Grid.Column="1" x:Name="OnlyBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="仅自动化启动的实例 · automation" />
+                <ComboBoxItem Content="任意来源 · any" />
+              </ComboBox>
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="允许动作前宽限（秒）" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" x:Name="GraceBox" PlaceholderText="0" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="确认倒计时（秒）" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" Grid.Column="1" x:Name="ConfirmBox" PlaceholderText="-1" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="空闲门槛（分钟）" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="IdleBox" PlaceholderText="0 表示不限制" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="最大失败次数" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" x:Name="FailuresBox" PlaceholderText="3" />
+              <TextBlock Grid.Row="5" Grid.Column="0" Text="退避基数（秒）" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="5" Grid.Column="1" x:Name="BackoffBox" PlaceholderText="30" />
+            </Grid>
+            <TextBlock Classes="muted" Text="后台运行时当前不执行确认倒计时；该值仅保存，保留给交互式客户端。" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource LhDangerBrush}" TextWrapping="Wrap"
+                   IsVisible="False" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" BorderBrush="{DynamicResource LhBorderBrush}" BorderThickness="0,1,0,0" Padding="26,14">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Classes="secondary" Content="取消" Click="OnCancelClick" />
+        <Button Classes="primary" Content="保存" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

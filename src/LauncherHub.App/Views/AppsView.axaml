@@ -1,0 +1,196 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LauncherHub.App.ViewModels"
+             x:Class="LauncherHub.App.Views.AppsView"
+             x:DataType="vm:AppsViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="32,26,32,26" RowSpacing="16">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <StackPanel Spacing="4">
+        <TextBlock Text="应用" Classes="page-title" />
+        <TextBlock Text="{Binding SummaryText}" Classes="page-subtitle" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="secondary" Content="全部启动" Command="{Binding StartAllCommand}"
+                IsEnabled="{Binding !IsBusy}" />
+        <Button Classes="secondary" Content="全部停止" Command="{Binding StopAllCommand}"
+                IsEnabled="{Binding !IsBusy}" />
+        <Button Classes="secondary" Content="刷新" Command="{Binding ReloadCommand}" />
+        <Button Classes="secondary" Content="打开应用目录" Command="{Binding OpenAppsDirectoryCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="330,18,*">
+      <Border Grid.Column="0" Classes="card" Padding="12">
+        <Grid RowDefinitions="Auto,*" RowSpacing="10">
+          <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="搜索名称、ID、分组或说明" />
+          <ListBox Grid.Row="1" Classes="apps" ItemsSource="{Binding Apps}"
+                   SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
+                   IsVisible="{Binding HasAppsInFilter}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:AppItemViewModel">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+                  <Border Classes="tile">
+                    <TextBlock Text="{Binding Letter}" Classes="tile-letter" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Classes="item-title" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" Classes="muted" TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding StateText}" Classes="state-chip"
+                             Classes.running="{Binding IsRunning}"
+                             Classes.degraded="{Binding IsDegraded}"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="1" Text="没有匹配的应用" Classes="muted" Margin="6,8"
+                     IsVisible="{Binding !HasAppsInFilter}" />
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="2" Classes="card">
+        <ScrollViewer>
+          <StackPanel Spacing="14" IsVisible="{Binding HasSelection}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <Border Classes="tile" Width="48" Height="48">
+                <TextBlock Text="{Binding SelectedApp.Letter, FallbackValue='?'}" Classes="tile-letter" FontSize="20" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectedApp.Name}" FontSize="21" FontWeight="Bold"
+                           Foreground="{DynamicResource LhTextBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SelectedApp.Description}" Classes="muted" />
+                <TextBlock Text="{Binding SelectedApp.StateSummary}" Classes="state-chip"
+                           Classes.running="{Binding SelectedApp.IsRunning, FallbackValue=False}"
+                           Classes.degraded="{Binding SelectedApp.IsDegraded, FallbackValue=False}" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="primary" Content="启动" Command="{Binding StartSelectedCommand}"
+                        IsEnabled="{Binding !IsBusy}" />
+                <Button Classes="secondary" Content="停止" Command="{Binding StopSelectedCommand}"
+                        IsEnabled="{Binding !IsBusy}" />
+                <Button Classes="secondary" Content="重启" Command="{Binding RestartSelectedCommand}"
+                        IsEnabled="{Binding !IsBusy}" />
+                <Button Classes="secondary" Content="编辑" Click="OnEditClick" />
+                <Button Classes="secondary" Content="打开目录" Command="{Binding OpenSelectedDirectoryCommand}" />
+                <Button Classes="secondary" Content="打开入口"
+                        Command="{Binding OpenSelectedUrlCommand}"
+                        IsVisible="{Binding SelectedApp.HasHomeUrl, FallbackValue=False}" />
+              </StackPanel>
+              <TextBlock Text="{Binding ActionMessage}" Classes="muted"
+                         IsVisible="{Binding HasActionMessage}" />
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource LhBorderBrush}" />
+
+            <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                  RowSpacing="8">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="ID" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedApp.Id}" Classes="value" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="分组" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedApp.Group}" Classes="value" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="类型" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedApp.ProfileText}" Classes="value" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="端口" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedApp.PortsText}" Classes="value" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="工作目录" Classes="label" VerticalAlignment="Top" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedApp.WorkingDirectory}" Classes="value" />
+              <TextBlock Grid.Row="5" Grid.Column="0" Text="入口地址" Classes="label" VerticalAlignment="Top" />
+              <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedApp.HomeUrl}" Classes="value" />
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="自动化权限" Classes="label" VerticalAlignment="Top" />
+              <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedApp.AutomationText}" Classes="value" />
+              <TextBlock Grid.Row="7" Grid.Column="0" Text="依赖 / 设置" Classes="label" VerticalAlignment="Top" />
+              <StackPanel Grid.Row="7" Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding SelectedApp.DependsOnText}" Classes="value" />
+                <TextBlock Text="{Binding SelectedApp.SettingsText}" Classes="value" />
+              </StackPanel>
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource LhBorderBrush}" />
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="命令" Classes="section-title" />
+              <Border Background="{DynamicResource LhChipBrush}" CornerRadius="8" Padding="12,10">
+                <TextBlock Text="{Binding SelectedApp.CommandsText}" Classes="mono" />
+              </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <TextBlock Text="实时日志" Classes="section-title" />
+                <TextBlock Grid.Column="1" Text="{Binding LogStatusText}" Classes="muted"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+              </Grid>
+              <Border Background="{DynamicResource LhChipBrush}" CornerRadius="8" Padding="10,8"
+                      MinHeight="150" MaxHeight="260">
+                <ListBox x:Name="LogList" ItemsSource="{Binding SelectedLogLines}"
+                         Background="Transparent" BorderThickness="0" Padding="0"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LogLineViewModel">
+                      <TextBlock Text="{Binding Text}" Classes="log-line"
+                                 Classes.error="{Binding IsError}"
+                                 Classes.warn="{Binding IsWarn}"
+                                 Classes.success="{Binding IsSuccess}"
+                                 Classes.dim="{Binding IsMuted}" />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                  <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="Margin" Value="0" />
+                      <Setter Property="MinHeight" Value="0" />
+                      <Setter Property="Background" Value="Transparent" />
+                      <Setter Property="Focusable" Value="False" />
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                  </ListBox.Styles>
+                </ListBox>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasSelectedIssues}">
+              <TextBlock Text="{Binding IssuesTitle}" Classes="section-title" />
+              <ItemsControl ItemsSource="{Binding SelectedIssues}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:IssueItemViewModel">
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3">
+                      <PathIcon Width="14" Height="14" Data="{Binding Geometry}"
+                                Foreground="{DynamicResource LhWarnBrush}" />
+                      <TextBlock Text="{Binding Message}" Classes="muted" MaxWidth="520" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="清单文件" Classes="label" />
+              <TextBlock Text="{Binding SelectedApp.ManifestPath}" Classes="mono" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <Border Grid.Column="2" Classes="card" IsVisible="{Binding !HasSelection}">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+          <TextBlock Text="从左侧选择一个应用" FontSize="15" FontWeight="SemiBold"
+                     Foreground="{DynamicResource LhTextBrush}" HorizontalAlignment="Center" />
+          <TextBlock Text="把应用清单 JSON 放进应用目录后点击刷新。" Classes="muted"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

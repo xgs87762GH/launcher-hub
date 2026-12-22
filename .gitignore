@@ -1,0 +1,42 @@
+# build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# runtime logs / state produced by tests
+tests/fixture/logs/
+tests/fixture/demo.pid
+tests/fixture/python.out
+tests/fixture/python.err
+tests/fixture/x.out
+tests/fixture/x.err
+
+# editor
+.vs/
+*.user
+
+# local secrets, private configs and runtime logs
+.env
+.env.*
+*.local.json
+secrets/
+logs/
+*.log
+
+# user app manifests are per-machine data; only the template is tracked
+apps/*
+!apps/_template.json
+
+# per-machine user settings
+state/
+tests/fixture/state/
+
+# portable zip artifacts
+dist/
+
+
+# installer staging
+build/

@@ -1,0 +1,15 @@
+{
+  "schema": "launcher-hub/v1",
+  "id": "demo-app",
+  "name": "Demo App",
+  "description": "Second fixture: depends on demo-service, used to test dependency ordering",
+  "group": "Test",
+  "order": 5,
+  "workingDirectory": "..",
+  "dependsOn": ["demo-service"],
+  "profile": "action",
+  "run": {
+    "shell": "powershell",
+    "start": "& '.\\noop.ps1'"
+  }
+}

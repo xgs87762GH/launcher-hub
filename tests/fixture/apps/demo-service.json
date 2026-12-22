@@ -1,0 +1,24 @@
+{
+  "schema": "launcher-hub/v1",
+  "id": "demo-service",
+  "name": "Demo Service",
+  "description": "Fake service used by the smoke test (start/status/stop/log)",
+  "group": "Test",
+  "order": 1,
+  "workingDirectory": "..",
+  "ports": [18099],
+  "expectProcess": ["python"],
+  "run": {
+    "shell": "powershell",
+    "start": "& '.\\start.ps1'",
+    "stop": "& '.\\stop.ps1'",
+    "status": "& '.\\status.ps1'",
+    "log": "logs\\current.log",
+    "timeoutSeconds": 60
+  },
+  "health": {
+    "kind": "http",
+    "url": "http://127.0.0.1:18099/",
+    "timeoutMs": 2000
+  }
+}

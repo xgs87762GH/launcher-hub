@@ -1,0 +1,27 @@
+{
+  "tableHeader": "| 文件 | 说明 | 大小 | SHA-256 |\n|---|---|---|---|",
+  "assets": {
+    "setup": "安装包",
+    "portable": "便携包",
+    "avaloniaWin": "Avalonia 预览版（Windows x64）",
+    "avaloniaLinux": "Avalonia 预览版（Linux x64）",
+    "avaloniaMac": "Avalonia 预览版（macOS arm64）",
+    "checksums": "校验和"
+  },
+  "assetNotes": {
+    "setup": "推荐。双击安装，升级时保留 apps 与 state。",
+    "portable": "解压即用，不写注册表。",
+    "avaloniaWin": "跨平台 Avalonia 界面与 CLI，需 .NET 10 运行时。",
+    "avaloniaLinux": "跨平台 Avalonia 界面与 CLI，需 .NET 10 运行时。",
+    "avaloniaMac": "跨平台 Avalonia 界面与 CLI，需 .NET 10 运行时。",
+    "checksums": "SHA-256 列表。"
+  },
+  "signing": {
+    "signed": "安装包已做 Authenticode 签名（{subject}，状态 {status}）。下载后仍建议核对 SHA-256。",
+    "unsigned": "安装包未做 Authenticode 签名（没有可用的代码签名证书），首次运行时 Windows 可能提示「未知发布者」。请用上表的 SHA-256 核对下载内容。",
+    "portableSigned": "便携包内的 hub.exe、hub-cli.exe 已签名；zip 容器本身不带签名。",
+    "portableUnsigned": "便携包内的程序同样未签名。"
+  },
+  "noChanges": "- 本次发布没有记录到代码变更。",
+  "noChangesSkipped": "- 变更列表未生成。"
+}

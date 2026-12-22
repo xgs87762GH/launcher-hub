@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LauncherHub.App.Views.ConfirmWindow"
+        Title="确认操作"
+        Width="430" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource LhBgBrush}">
+  <StackPanel Margin="24" Spacing="18">
+    <TextBlock x:Name="TitleText" Text="确认操作" Classes="section-title" />
+    <TextBlock x:Name="MessageText" Classes="muted" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Classes="secondary" Content="取消" Click="OnCancelClick" />
+      <Button x:Name="ConfirmButton" Classes="primary" Content="确定" Click="OnConfirmClick" />
+    </StackPanel>
+  </StackPanel>
+</Window>

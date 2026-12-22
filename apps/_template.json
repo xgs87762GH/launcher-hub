@@ -1,0 +1,43 @@
+{
+  "_comment": "复制这份文件成 apps/<你的id>.json，改路径即可。以 _ 开头的文件不会被加载。",
+  "_comment_commands": "run.start 写的就是你平时在菜单里执行的那条命令；shell 决定用什么跑它。",
+  "_comment_state": "health 二选一：http（最准，能区分 运行中/异常）或 port（只看端口）；都不填则状态为未知。",
+  "_comment_profile": "profile 三选一：service（有 start/stop/status 脚本）、process（只有 exe，状态看进程名）、action（一次性动作，只看退出码）。不写则按结构推断。",
+  "_comment_source": "source 由 hub-cli scan --repair 或拖入时自动写成脚本路径，不需要手填。启动脚本请放在项目自己的目录里，不要放桌面。",
+  "_comment_identity": "同名进程可能不止一个（别的软件也在跑 ffmpeg/python）：加 expectCommandLine（子串数组，全部命中才算），例如 [\"camera_\"]。如果这台机器可能读不到命令行（WMI 被禁用），再加 expectPath（可执行文件路径子串）兜底。不填就只按进程名认，容易把别人的进程当成本项目。",
+  "_comment_dependsOn": "写别的项目 id：批量启动时先起它们，批量停止时后停它们，开机自启也照这个顺序。只影响批量，单个启动/停止仍然立刻执行。",
+
+  "schema": "launcher-hub/v1",
+  "profile": "service",
+  "id": "my-app",
+  "name": "我的项目",
+  "description": "一句话说明",
+  "group": "未分组",
+  "order": 100,
+  "icon": "C:\\path\\to\\icon.ico",
+  "workingDirectory": "C:\\path\\to\\launcher",
+  "homeUrl": "http://127.0.0.1:9000/",
+  "ports": [9000],
+  "expectProcess": ["pythonw"],
+  "dependsOn": ["server-01"],
+  "elevated": false,
+  "singleton": true,
+
+  "run": {
+    "shell": "cmd",
+    "start": "start.cmd",
+    "stop": "stop.cmd",
+    "restart": "restart.cmd",
+    "status": "status.cmd",
+    "statusJson": false,
+    "log": "logs",
+    "timeoutSeconds": 120
+  },
+
+  "health": {
+    "kind": "http",
+    "url": "http://127.0.0.1:9000/",
+    "timeoutMs": 3000,
+    "expectStatus": 0
+  }
+}

@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LauncherHub.App.ViewModels"
+             xmlns:auto="using:LauncherHub.Core.Automation"
+             x:Class="LauncherHub.App.Views.AutomationView"
+             x:DataType="vm:AutomationViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="32,26,32,32" Spacing="16">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Text="自动化" Classes="page-title" />
+          <TextBlock Text="按时间、进程和空闲状态自动启动或停止应用，支持保护条件与失败退避。"
+                     Classes="page-subtitle" />
+          <TextBlock Text="{Binding Subtitle}" Classes="label" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="primary" Content="启用 / 停用" Command="{Binding ToggleEnabledCommand}" />
+          <Button Classes="secondary" Content="暂停 1 小时" Command="{Binding PauseCommand}" />
+          <Button Classes="secondary" Content="恢复" Command="{Binding ResumeCommand}" />
+          <Button Classes="secondary" Content="刷新" Command="{Binding ReloadCommand}" />
+          <Button Classes="secondary" Content="打开配置目录" Command="{Binding OpenConfigDirectoryCommand}" />
+        </StackPanel>
+      </Grid>
+
+      <Border Classes="card" Padding="18,15">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="总开关状态" Classes="section-title" />
+            <Border Classes="chip">
+              <TextBlock Text="{Binding StateText}" FontSize="12"
+                         Foreground="{DynamicResource LhAccentBrush}" />
+            </Border>
+          </StackPanel>
+          <TextBlock Text="{Binding EngineText}" Classes="muted" />
+          <TextBlock Text="{Binding PausedText}" Classes="muted" />
+          <TextBlock Text="{Binding ActionMessage}" Classes="value" IsVisible="{Binding HasActionMessage}" />
+          <TextBlock Text="{Binding ErrorText}" Classes="value"
+                     Foreground="{DynamicResource LhDangerBrush}" IsVisible="{Binding HasError}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <TextBlock Text="规则" Classes="section-title" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="secondary" Content="新建规则" FontSize="12" Padding="12,5"
+                    Click="OnAddRuleClick" />
+            <TextBlock Grid.Column="2" Text="{Binding Rules.Count, StringFormat='{}{0} 条'}" Classes="muted"
+                       VerticalAlignment="Center" />
+          </Grid>
+          <TextBlock Text="还没有自动化规则。点击“新建规则”创建第一条规则。"
+                     Classes="muted" IsVisible="{Binding !HasRules}" />
+          <ItemsControl ItemsSource="{Binding Rules}" IsVisible="{Binding HasRules}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="auto:AutomationItemSummary">
+                <Border Padding="12,10" Margin="0,0,0,6"
+                        Background="{DynamicResource LhChipBrush}" CornerRadius="9">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding Name}" Classes="item-title" />
+                      <TextBlock Text="{Binding Trigger}" Classes="muted" />
+                      <TextBlock Text="{Binding TargetText}" Classes="label" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
+                      <Border Classes="chip" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding ActionText}" FontSize="11.5"
+                                   Foreground="{DynamicResource LhTextMutedBrush}" />
+                      </Border>
+                      <TextBlock Text="{Binding Enabled, StringFormat='启用: {0}'}" Classes="label"
+                                 HorizontalAlignment="Right" />
+                      <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                        <Button Classes="secondary" Content="运行" FontSize="12" Padding="10,4"
+                                Click="RunRule_Click" />
+                        <Button Classes="secondary" Content="编辑" FontSize="12" Padding="10,4"
+                                Click="OnEditRuleClick" />
+                        <Button Classes="secondary" Content="删除" FontSize="12" Padding="10,4"
+                                Click="OnDeleteRuleClick" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <TextBlock Text="手动场景" Classes="section-title" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="secondary" Content="新建场景" FontSize="12" Padding="12,5"
+                    Click="OnAddSceneClick" />
+            <TextBlock Grid.Column="2" Text="{Binding Scenes.Count, StringFormat='{}{0} 个'}" Classes="muted"
+                       VerticalAlignment="Center" />
+          </Grid>
+          <TextBlock Text="还没有手动场景。点击“新建场景”创建一组需要一次执行的目标。"
+                     Classes="muted" IsVisible="{Binding !HasScenes}" />
+          <ItemsControl ItemsSource="{Binding Scenes}" IsVisible="{Binding HasScenes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="auto:AutomationItemSummary">
+                <Border Padding="12,10" Margin="0,0,0,6"
+                        Background="{DynamicResource LhChipBrush}" CornerRadius="9">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding Name}" Classes="item-title" />
+                      <TextBlock Text="{Binding TargetText}" Classes="muted" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
+                      <TextBlock Text="{Binding Enabled, StringFormat='启用: {0}'}" Classes="label"
+                                 HorizontalAlignment="Right" />
+                      <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                        <Button Classes="secondary" Content="运行" FontSize="12" Padding="10,4"
+                                Click="RunScene_Click" />
+                        <Button Classes="secondary" Content="编辑" FontSize="12" Padding="10,4"
+                                Click="OnEditSceneClick" />
+                        <Button Classes="secondary" Content="删除" FontSize="12" Padding="10,4"
+                                Click="OnDeleteSceneClick" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="自动化引擎按配置每 5 秒评估一次；保存后下一次评估生效，正在运行的应用不会因编辑或删除规则而自动重启。"
+                 Classes="muted" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

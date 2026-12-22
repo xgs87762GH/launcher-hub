@@ -1,0 +1,133 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LauncherHub.App.Views.ManifestEditorWindow"
+        Title="编辑应用"
+        Width="760" Height="820" MinWidth="620" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource LhBgBrush}">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Margin="26,22,26,12" Spacing="4">
+      <TextBlock Text="编辑应用" Classes="page-title" />
+      <TextBlock Text="修改脚本、路径、端口与权限。保存写入清单文件，不会重启正在运行的应用。" Classes="page-subtitle" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="26,4,26,18" Spacing="14">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="基本信息" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="ID" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="0" Grid.Column="1" x:Name="IdBox" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="名称" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" x:Name="NameBox" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="说明" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" Grid.Column="1" x:Name="DescriptionBox" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="分组" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="GroupBox" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="排序" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" x:Name="OrderBox" />
+              <TextBlock Grid.Row="5" Grid.Column="0" Text="Profile" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="5" Grid.Column="1" x:Name="ProfileBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="自动推断" />
+                <ComboBoxItem Content="service · 服务" />
+                <ComboBoxItem Content="process · 进程" />
+                <ComboBoxItem Content="action · 动作" />
+              </ComboBox>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="脚本与工作目录" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="工作目录" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="0" Grid.Column="1" x:Name="WorkingDirectoryBox" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="Shell" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ShellBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="PowerShell" />
+                <ComboBoxItem Content="cmd" />
+                <ComboBoxItem Content="Direct" />
+              </ComboBox>
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="启动" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" Grid.Column="1" x:Name="StartBox" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="停止" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="StopBox" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="重启" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" x:Name="RestartBox" />
+              <TextBlock Grid.Row="5" Grid.Column="0" Text="状态" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="5" Grid.Column="1" x:Name="StatusBox" />
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="日志" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="6" Grid.Column="1" x:Name="LogBox" />
+              <TextBlock Grid.Row="7" Grid.Column="0" Text="超时（秒）" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="7" Grid.Column="1" x:Name="TimeoutBox" />
+              <CheckBox Grid.Row="8" Grid.Column="1" x:Name="StatusJsonBox" Content="状态脚本输出 JSON" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="端口、入口与状态检测" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="端口" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="0" Grid.Column="1" x:Name="PortsBox" PlaceholderText="例如 8080, 8443" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="入口 URL" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" x:Name="HomeUrlBox" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="检测方式" Classes="label" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="HealthKindBox" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="none" />
+                <ComboBoxItem Content="http" />
+                <ComboBoxItem Content="tcp" />
+                <ComboBoxItem Content="port" />
+              </ComboBox>
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="健康检查 URL" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="HealthUrlBox" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="主机" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" x:Name="HealthHostBox" PlaceholderText="127.0.0.1" />
+              <TextBlock Grid.Row="5" Grid.Column="0" Text="检测端口" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="5" Grid.Column="1" x:Name="HealthPortBox" />
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="检测端口列表" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="6" Grid.Column="1" x:Name="HealthPortsBox" PlaceholderText="例如 8080, 8443" />
+              <TextBlock Grid.Row="7" Grid.Column="0" Text="进程名" Classes="label" VerticalAlignment="Top" />
+              <TextBox Grid.Row="7" Grid.Column="1" x:Name="ProcessBox" AcceptsReturn="True" MinHeight="56"
+                       TextWrapping="Wrap" PlaceholderText="每行一个进程名" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="依赖与自动化权限" Classes="section-title" />
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="依赖" Classes="label" VerticalAlignment="Center" />
+              <TextBox Grid.Row="0" Grid.Column="1" x:Name="DependsOnBox" PlaceholderText="用逗号分隔的 app id" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="自动启动" Classes="label" VerticalAlignment="Center" />
+              <CheckBox Grid.Row="1" Grid.Column="1" x:Name="AllowAutoStartBox" Content="允许自动化启动" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="自动停止" Classes="label" VerticalAlignment="Center" />
+              <CheckBox Grid.Row="2" Grid.Column="1" x:Name="AllowAutoStopBox" Content="允许自动化停止" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="宽限 / 确认（秒）" Classes="label" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="GraceBox" Width="110" />
+                <TextBox x:Name="ConfirmBox" Width="110" />
+              </StackPanel>
+              <TextBlock Grid.Row="4" Grid.Column="1" Classes="muted"
+                         Text="确认倒计时当前仅保存，后台自动化不执行倒计时。" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource LhDangerBrush}" TextWrapping="Wrap"
+                   IsVisible="False" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" BorderBrush="{DynamicResource LhBorderBrush}" BorderThickness="0,1,0,0" Padding="26,14">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Classes="secondary" Content="取消" Click="OnCancelClick" />
+        <Button Classes="primary" Content="保存" Click="OnSaveClick" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

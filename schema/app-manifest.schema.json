@@ -1,0 +1,123 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "launcher-hub/v1/app-manifest",
+  "title": "Launcher Hub app manifest",
+  "type": "object",
+  "required": ["schema", "id", "name", "run"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "launcher-hub/v1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,48}$",
+      "description": "同时是文件名：apps/<id>.json"
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "group": { "type": "string", "default": "未分组" },
+    "order": { "type": "integer", "default": 100, "description": "小的排前面" },
+    "icon": { "type": "string", "description": ".ico/.png，绝对路径或相对 manifest" },
+    "workingDirectory": { "type": "string", "description": "命令的工作目录，默认 manifest 所在目录" },
+    "homeUrl": { "type": "string", "description": "双击行时打开的地址" },
+    "ports": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+    },
+    "expectProcess": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "进程名白名单（不带 .exe），profile=process 时必填"
+    },
+    "expectCommandLine": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "可选：命令行必须同时包含这些子串（全部满足，忽略大小写）。用于区分同名进程，例如 ffmpeg 只认带 camera_ 输出的那个"
+    },
+    "expectPath": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "可选：读不到命令行时（WMI 被禁用/无权限）改按可执行文件路径判断，路径必须包含这些子串。只在命令行不可用时生效，用于保住「同名不同安装」的区分能力"
+    },
+    "profile": {
+      "enum": ["service", "process", "action"],
+      "description": "service=常驻服务（必须有 run.status）；process=桌面/进程型程序（必须有 expectProcess）；action=一次性动作（只需要 run.start）。省略则按结构推断"
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,48}$" },
+      "description": "可选：这些项目要先运行。只影响批量与开机自启的顺序（启动先依赖，停止逆序）；单个启动/停止仍然立即执行。缺失或循环依赖只降级为按 order 排，不阻止批量"
+    },
+    "elevated": { "type": "boolean", "default": false },
+    "singleton": { "type": "boolean", "default": true, "description": "已在运行时拒绝重复启动" },
+
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "自动化的应用侧保护开关。allowAutoStop 缺省为 false：自动化规则默认不允许停止项目；手动场景由用户直接触发，不受这两个开关限制",
+      "properties": {
+        "allowAutoStart": { "type": "boolean", "default": true, "description": "允许自动化规则启动/重启本项目；手动场景不受此开关限制" },
+        "allowAutoStop": { "type": "boolean", "default": false, "description": "允许自动化规则停止本项目；手动场景不受此开关限制" },
+        "graceSeconds": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 30, "description": "兼容字段：当前版本不使用；以规则 guards.graceSeconds 为准" },
+        "confirmSeconds": { "type": "integer", "minimum": 0, "maximum": 600, "default": 60, "description": "兼容字段：当前版本不使用；以规则 guards.confirmSeconds 为准" }
+      }
+    },
+
+    "run": {
+      "type": "object",
+      "required": ["start"],
+      "additionalProperties": false,
+      "properties": {
+        "shell": { "enum": ["powershell", "cmd", "direct"], "default": "powershell" },
+        "start": { "type": "string", "minLength": 1, "description": "与菜单里那条命令一致" },
+        "stop": { "type": "string" },
+        "restart": { "type": "string", "description": "缺省时 = stop + start" },
+        "status": { "type": "string", "description": "退出码 0 = 运行中；profile=service 时必填" },
+        "statusJson": { "type": "boolean", "default": false, "description": "status 命令支持 -Json" },
+        "log": { "type": "string", "description": "日志文件或目录（目录取最新 .log）" },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "default": 120 },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "追加的环境变量"
+        }
+      }
+    },
+
+    "health": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["none", "http", "port", "tcp"] },
+        "url": { "type": "string", "description": "kind=http 时必填" },
+        "host": { "type": "string", "description": "kind=tcp 时必填" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "kind=tcp 时必填" },
+        "ports": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
+        "timeoutMs": { "type": "integer", "minimum": 100, "default": 3000 },
+        "expectStatus": { "type": "integer", "default": 0, "description": "0 = 任何 2xx/3xx/401/403" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "http" } }, "required": ["kind"] },
+          "then": { "required": ["url"] }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "tcp" } }, "required": ["kind"] },
+          "then": { "required": ["host", "port"] }
+        }
+      ]
+    },
+
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["shortcut", "folder", "manifest", "exe", "script", "scaffold", "manual", "scanner"] },
+        "path": { "type": "string", "description": "来源路径（快捷方式、目录、清单或脚本），便于回溯" }
+      }
+    }
+  }
+}

@@ -1,0 +1,220 @@
+# Installer regression: silent install, upgrade, uninstall and the guards around them.
+# Everything runs under a throw-away directory and the LauncherHub.Test app id, so the
+# real installation and the real uninstall entry are never touched.
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\installer.ps1
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+
+public static class LongPathName
+{
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, uint bufferLength);
+
+    public static string Of(string path)
+    {
+        try
+        {
+            var buffer = new StringBuilder(1024);
+            uint length = GetLongPathName(path, buffer, (uint)buffer.Capacity);
+            return length > 0 && length <= buffer.Capacity ? buffer.ToString() : path;
+        }
+        catch
+        {
+            return path;
+        }
+    }
+}
+'@
+$root = Split-Path -Parent $PSScriptRoot
+$passed = 0
+$failed = 0
+
+function Check {
+    param([string]$Name, [bool]$Condition, [string]$Detail = '')
+    if ($Condition) {
+        $script:passed++
+        Write-Host ("  PASS  " + $Name)
+    } else {
+        $script:failed++
+        Write-Host ("  FAIL  " + $Name + $(if ($Detail) { "  (" + $Detail + ")" } else { '' }))
+    }
+}
+
+function Wait-Deleted {
+    param([string]$Path, [int]$Seconds = 6)
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        if (-not (Test-Path $Path)) { return $true }
+        Start-Sleep -Milliseconds 250
+    }
+    return -not (Test-Path $Path)
+}
+
+function Dump-Logs {
+    param([string]$Dir)
+    $local = Join-Path $Dir 'install.log'
+    if (Test-Path $local) {
+        Write-Host '--- install.log ---'
+        Get-Content $local -Tail 40 | ForEach-Object { Write-Host ('  ' + $_) }
+    }
+    $newest = Get-ChildItem $env:TEMP -Filter 'launcher-hub-setup-*.log' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($newest) {
+        Write-Host ('--- ' + $newest.Name + ' ---')
+        Get-Content $newest.FullName -Tail 40 | ForEach-Object { Write-Host ('  ' + $_) }
+    }
+}
+
+$hubInfo = Get-Content (Join-Path $root 'src\Core\HubInfo.cs') -Raw
+$version = [regex]::Match($hubInfo, 'Version\s*=\s*"([^"]+)"').Groups[1].Value
+$setup = Join-Path $root ("dist\launcher-hub-" + $version + "-setup.exe")
+$work = Join-Path $env:TEMP 'launcher-hub-installer-test'
+$appId = 'LauncherHub.Test'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\' + $appId
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$desktop = [Environment]::GetFolderPath('Desktop')
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Launcher Hub Test'
+$setupArgs = @(('/APPID=' + $appId), '/DESKTOP=0', '/STARTMENU=0', '/LAUNCH=0', '/AUTOSTART=0')
+
+Write-Host ("installer test: " + $setup)
+Check 'setup package exists' (Test-Path $setup) $setup
+if (-not (Test-Path $setup)) {
+    Write-Host 'run: powershell -File build.ps1 -Target setup'
+    exit 1
+}
+Check 'setup package is not empty' ((Get-Item $setup).Length -gt 500KB) ([string](Get-Item $setup).Length)
+
+if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force }
+if (Test-Path (Join-Path $desktop 'Launcher Hub Test.lnk')) { Remove-Item (Join-Path $desktop 'Launcher Hub Test.lnk') -Force }
+
+$target = Join-Path $work 'install'
+
+# ---------------------------------------------------------------- fresh install
+Write-Host ''
+Write-Host '[1] silent install'
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $target)) + $setupArgs) -Wait -PassThru
+Check 'install exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'hub.exe installed' (Test-Path (Join-Path $target 'bin\hub.exe'))
+Check 'hub-cli.exe installed' (Test-Path (Join-Path $target 'bin\hub-cli.exe'))
+Check 'uninstall.exe installed' (Test-Path (Join-Path $target 'bin\uninstall.exe'))
+Check 'template app copied' (Test-Path (Join-Path $target 'apps\_template.json'))
+Check 'docs copied' (Test-Path (Join-Path $target 'docs'))
+Check 'source copied' (Test-Path (Join-Path $target 'src\Core\HubInfo.cs'))
+Check 'install record written' (Test-Path (Join-Path $target 'install.json'))
+if (Test-Path (Join-Path $target 'install.json')) {
+    $record = Get-Content (Join-Path $target 'install.json') -Raw | ConvertFrom-Json
+    Check 'record app id' ($record.appId -eq $appId) $record.appId
+    Check 'record version' ($record.version -eq $version) $record.version
+    $recordDir = [LongPathName]::Of([IO.Path]::GetFullPath([string]$record.installDir)).TrimEnd('\')
+    $targetDir = [LongPathName]::Of([IO.Path]::GetFullPath($target)).TrimEnd('\')
+    Check 'record install dir' ($recordDir -eq $targetDir) ($recordDir + ' != ' + $targetDir)
+}
+Check 'uninstall registry entry' (Test-Path $uninstallKey)
+if (Test-Path $uninstallKey) {
+    $entry = Get-ItemProperty $uninstallKey
+    Check 'registry version' ($entry.DisplayVersion -eq $version) $entry.DisplayVersion
+    Check 'registry uninstall string' ($entry.UninstallString -like '*uninstall.exe*') $entry.UninstallString
+    Check 'registry display icon' ($entry.DisplayIcon -like '*hub.exe,0') $entry.DisplayIcon
+}
+$runValue = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
+Check 'no autostart value' (-not ($runValue -and $runValue.PSObject.Properties.Name -contains $appId))
+Check 'no desktop shortcut when disabled' (-not (Test-Path (Join-Path $desktop 'Launcher Hub Test.lnk')))
+Check 'no start menu folder when disabled' (-not (Test-Path $menu))
+
+$cli = Join-Path $target 'bin\hub-cli.exe'
+$cliVersion = (& $cli --version) -join ' '
+Check 'installed CLI runs' ($LASTEXITCODE -eq 0) ([string]$LASTEXITCODE)
+Check 'installed CLI reports version' ($cliVersion -like ('*' + $version + '*')) $cliVersion
+
+$logs = Get-ChildItem $env:TEMP -Filter 'launcher-hub-setup-*.log' | Sort-Object LastWriteTime -Descending
+Check 'setup log written' ($logs.Count -gt 0)
+if ($logs.Count -gt 0) {
+    $logText = Get-Content $logs[0].FullName -Raw
+    Check 'log records success' ($logText -like '*RESULT ok*')
+}
+
+# ---------------------------------------------------------------- non-empty guard
+Write-Host ''
+Write-Host '[2] non-empty target guard'
+$junk = Join-Path $work 'junk'
+New-Item -ItemType Directory $junk -Force | Out-Null
+Set-Content (Join-Path $junk 'keep.txt') 'x'
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $junk)) + $setupArgs) -Wait -PassThru
+Check 'non-empty target rejected' ($p.ExitCode -eq 4) ([string]$p.ExitCode)
+Check 'rejected target untouched' (-not (Test-Path (Join-Path $junk 'bin')))
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $junk), '/FORCE') + $setupArgs) -Wait -PassThru
+Check 'force installs into non-empty target' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+$p = Start-Process -FilePath (Join-Path $junk 'bin\uninstall.exe') -ArgumentList @('/S', '/PURGE') -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $junk }
+Check 'force install uninstalls' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'purge removes install root' (Wait-Deleted $junk)
+
+# ---------------------------------------------------------------- upgrade keeps data
+Write-Host ''
+Write-Host '[3] upgrade keeps data'
+New-Item -ItemType Directory (Join-Path $target 'state') -Force | Out-Null
+Set-Content (Join-Path $target 'apps\probe.json') '{"id":"probe"}' -Encoding utf8
+Set-Content (Join-Path $target 'state\settings.json') '{"appearance":{}}' -Encoding utf8
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $target)) + $setupArgs) -Wait -PassThru
+Check 'upgrade exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'upgrade keeps app file' (Test-Path (Join-Path $target 'apps\probe.json'))
+Check 'upgrade keeps settings' (Test-Path (Join-Path $target 'state\settings.json'))
+Check 'upgrade keeps hub.exe' (Test-Path (Join-Path $target 'bin\hub.exe'))
+
+# ---------------------------------------------------------------- autostart on upgrade
+Write-Host ''
+Write-Host '[3b] autostart is preserved by an upgrade without /AUTOSTART'
+$auto = Join-Path $work 'auto'
+$autoArgs = @(('/APPID=' + $appId), '/DESKTOP=0', '/STARTMENU=0', '/LAUNCH=0', '/AUTOSTART=1')
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $auto)) + $autoArgs) -Wait -PassThru
+Check 'autostart install exit 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+$runNow = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
+Check 'autostart value written' ([bool]($runNow -and ($runNow.PSObject.Properties.Name -contains $appId)))
+$plainArgs = @(('/APPID=' + $appId), '/DESKTOP=0', '/STARTMENU=0', '/LAUNCH=0')
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $auto)) + $plainArgs) -Wait -PassThru
+Check 'autostart upgrade exit 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+$runNow = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
+Check 'autostart value kept' ([bool]($runNow -and ($runNow.PSObject.Properties.Name -contains $appId)))
+$p = Start-Process -FilePath (Join-Path $auto 'bin\uninstall.exe') -ArgumentList @('/S', '/KEEP') -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $auto }
+Check 'autostart uninstall exit 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+$runNow = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
+Check 'autostart value removed on uninstall' (-not ($runNow -and ($runNow.PSObject.Properties.Name -contains $appId)))
+if (Test-Path $auto) { Remove-Item $auto -Recurse -Force -ErrorAction SilentlyContinue }
+
+# ---------------------------------------------------------------- uninstall, keep data
+Write-Host ''
+Write-Host '[4] uninstall keeps data'
+$p = Start-Process -FilePath (Join-Path $target 'bin\uninstall.exe') -ArgumentList @('/S', '/KEEP') -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $target }
+Check 'uninstall exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'program files removed' (Wait-Deleted (Join-Path $target 'bin'))
+Check 'uninstaller removed itself' (-not (Test-Path (Join-Path $target 'bin\uninstall.exe')))
+Check 'data kept' (Test-Path (Join-Path $target 'apps\probe.json'))
+Check 'settings kept' (Test-Path (Join-Path $target 'state\settings.json'))
+Check 'uninstall registry entry removed' (-not (Test-Path $uninstallKey))
+Check 'install root kept' (Test-Path $target)
+
+# ---------------------------------------------------------------- reinstall then purge
+Write-Host ''
+Write-Host '[5] reinstall and purge'
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $target)) + $setupArgs) -Wait -PassThru
+Check 'reinstall over kept data' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'reinstall keeps app file' (Test-Path (Join-Path $target 'apps\probe.json'))
+$p = Start-Process -FilePath (Join-Path $target 'bin\uninstall.exe') -ArgumentList @('/S', '/PURGE') -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $target }
+Check 'purge uninstall exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'purge removes everything' (Wait-Deleted $target 8)
+
+# ---------------------------------------------------------------- cleanup
+if (Test-Path $work) { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
+if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue }
+
+Write-Host ''
+Write-Host ("result: " + $passed + " passed, " + $failed + " failed")
+if ($failed -gt 0) { exit 1 }
+exit 0

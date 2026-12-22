@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:LauncherHub.App.ViewModels"
+        xmlns:views="using:LauncherHub.App.Views"
+        x:Class="LauncherHub.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Launcher Hub"
+        Icon="/Assets/hub.ico"
+        Width="1280" Height="820"
+        MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource LhBgBrush}">
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:DashboardViewModel">
+      <views:DashboardView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AppsViewModel">
+      <views:AppsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AutomationViewModel">
+      <views:AutomationView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <Grid ColumnDefinitions="226,*">
+    <Border Grid.Column="0"
+            Background="{DynamicResource LhSidebarBrush}"
+            BorderBrush="{DynamicResource LhBorderBrush}"
+            BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="14,18,14,16">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource LhAccentBrush}">
+            <PathIcon Width="20" Height="20" Foreground="{DynamicResource LhAccentForegroundBrush}"
+                      Data="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" />
+          </Border>
+          <StackPanel VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="Launcher Hub" FontSize="15" FontWeight="SemiBold"
+                       Foreground="{DynamicResource LhTextBrush}" />
+            <TextBlock Text="跨平台启动器控制台" FontSize="11"
+                       Foreground="{DynamicResource LhTextMutedBrush}" />
+          </StackPanel>
+        </StackPanel>
+
+        <ListBox Grid.Row="1" Classes="nav" Margin="0,22,0,0"
+                 ItemsSource="{Binding NavItems}"
+                 SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:NavItem">
+              <StackPanel Orientation="Horizontal" Spacing="11">
+                <PathIcon Width="17" Height="17" Foreground="{DynamicResource LhAccentBrush}"
+                          Data="{Binding Icon}" />
+                <TextBlock Text="{Binding Title}" FontSize="13.5"
+                           Foreground="{DynamicResource LhTextBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="3" Spacing="8">
+          <Border Classes="chip" Padding="12,9">
+            <TextBlock Text="{Binding AutoStartText}" FontSize="11.5"
+                       Foreground="{DynamicResource LhTextMutedBrush}" TextWrapping="Wrap" />
+          </Border>
+          <Button Classes="update-badge"
+                  IsVisible="{Binding HasUpdate}"
+                  Command="{Binding OpenUpdatePageCommand}"
+                  Content="{Binding UpdateBadgeText}"
+                  ToolTip.Tip="打开设置查看更新" />
+          <TextBlock Text="{Binding VersionText}" Margin="4,0,0,0" FontSize="11.5"
+                     Foreground="{DynamicResource LhTextMutedBrush}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+  </Grid>
+</Window>

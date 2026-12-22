@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LauncherHub.App/LauncherHub.App.csproj" />
+    <Project Path="src/LauncherHub.Cli/LauncherHub.Cli.csproj" />
+    <Project Path="src/LauncherHub.Core/LauncherHub.Core.csproj" />
+    <Project Path="src/LauncherHub.Platform.Desktop/LauncherHub.Platform.Desktop.csproj" />
+    <Project Path="src/LauncherHub.Platform/LauncherHub.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LauncherHub.App.Tests/LauncherHub.App.Tests.csproj" />
+    <Project Path="tests/LauncherHub.Core.Tests/LauncherHub.Core.Tests.csproj" />
+  </Folder>
+</Solution>
