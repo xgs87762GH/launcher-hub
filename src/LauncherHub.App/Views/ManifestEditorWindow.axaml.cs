@@ -19,6 +19,7 @@ public partial class ManifestEditorWindow : Window
     public ManifestEditorWindow()
     {
         InitializeComponent();
+        AppTextRendering.Apply(this);
     }
 
     public ManifestEditorWindow(AppManifest manifest) : this()

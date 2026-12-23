@@ -22,6 +22,7 @@ public partial class RuleEditorWindow : Window
     public RuleEditorWindow()
     {
         InitializeComponent();
+        AppTextRendering.Apply(this);
     }
 
     public RuleEditorWindow(AutomationRule? rule, IReadOnlyList<AppManifest> apps,

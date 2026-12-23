@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AppTextRendering.Apply(this);
     }
 
     public void PrepareForExit() => _allowClose = true;

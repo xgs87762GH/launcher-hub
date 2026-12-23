@@ -2,7 +2,10 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using LauncherHub.App.Services;
 using LauncherHub.App.ViewModels;
 using LauncherHub.App.Views;
@@ -52,6 +55,9 @@ public sealed class AppSmokeTests
             vm.SelectedNavItem = vm.NavItems[3];
             Assert.IsType<SettingsViewModel>(vm.CurrentPage);
             Assert.Equal("v" + HubInfo.Version, ((SettingsViewModel)vm.CurrentPage).VersionText);
+
+            TextBlock text = window.GetVisualDescendants().OfType<TextBlock>().First();
+            Assert.Equal(TextRenderingMode.Antialias, TextOptions.GetTextRenderingMode(text));
             window.Close();
         }
         finally
