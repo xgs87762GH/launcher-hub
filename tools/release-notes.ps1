@@ -184,7 +184,7 @@ if (-not $NoChanges) {
         $previous = ''
         $tagExists = (& git -C $root tag --list $Tag | Out-String).Trim()
         if ($tagExists) {
-            $previous = (& git -C $root describe --tags --abbrev=0 ($Tag + '^') 2>$null | Out-String).Trim()
+            $previous = (& git -C $root describe --tags --abbrev=0 --match 'v[0-9]*' ($Tag + '^') 2>$null | Out-String).Trim()
         }
         if (-not $previous) {
             $previous = (& git -C $root tag --list 'v[0-9]*' --sort=-v:refname |
