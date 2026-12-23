@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -10,6 +12,8 @@ using System.Threading.Tasks;
 using LauncherHub.Core.IO;
 
 namespace LauncherHub.Core.Updates;
+
+public sealed record UpdateAsset(string Name, string Url, long Size, string? Sha256 = null);
 
 public sealed record UpdateCheckResult(
     bool Ok,
@@ -22,7 +26,14 @@ public sealed record UpdateCheckResult(
     DateTimeOffset? PublishedAt,
     string? Error,
     DateTimeOffset CheckedAt,
-    DateTimeOffset AttemptedAt);
+    DateTimeOffset AttemptedAt)
+{
+    /// <summary>Release assets advertised by the feed; empty when the feed or cache has none.</summary>
+    public IReadOnlyList<UpdateAsset> Assets { get; init; } = Array.Empty<UpdateAsset>();
+
+    /// <summary>URL of the SHA256SUMS.txt asset, when the release publishes one.</summary>
+    public string? ChecksumsUrl { get; init; }
+}
 
 public sealed class UpdateOptions
 {
@@ -43,7 +54,12 @@ public sealed record UpdateCache(
     string? Url,
     string? Notes,
     DateTimeOffset? PublishedAt,
-    string? Error);
+    string? Error)
+{
+    public List<UpdateAsset>? Assets { get; init; }
+
+    public string? ChecksumsUrl { get; init; }
+}
 
 public static class UpdateStore
 {
@@ -103,21 +119,45 @@ public static class VersionComparer
     }
 
     public static bool IsNewer(string? candidate, string current) => Compare(candidate, current) > 0;
+
+    /// <summary>Strips a leading v and any pre-release/build suffix, matching release asset names.</summary>
+    public static string Normalize(string? text)
+    {
+        if (!TryParse(text, out Version? parsed) || parsed is null) return (text ?? string.Empty).Trim().TrimStart('v', 'V');
+        return parsed.Build >= 0
+            ? parsed.Major.ToString(CultureInfo.InvariantCulture) + "." + parsed.Minor.ToString(CultureInfo.InvariantCulture) + "." + parsed.Build.ToString(CultureInfo.InvariantCulture)
+            : parsed.Major.ToString(CultureInfo.InvariantCulture) + "." + parsed.Minor.ToString(CultureInfo.InvariantCulture);
+    }
 }
 
 /// <summary>
-/// Checks the configured release feed. The service never downloads or executes an installer;
-/// the UI only offers to open the release page.
+/// Checks the configured release feed and exposes release assets. Downloading and staging an
+/// update is handled separately by <see cref="SelfUpdateDownloader"/>.
 /// </summary>
 public sealed class UpdateService : IDisposable
 {
     private readonly HttpClient _client;
+    private readonly HttpClient? _directClient;
     private readonly bool _ownsClient;
 
     public UpdateService(HttpClient? client = null)
     {
-        _client = client ?? new HttpClient();
-        _ownsClient = client is null;
+        if (client is not null)
+        {
+            _client = client;
+            _ownsClient = false;
+            return;
+        }
+        _client = new HttpClient();
+        // System proxies sometimes route loopback requests to a dead proxy; local feeds
+        // should always be reachable directly, just like the updater's downloader.
+        _directClient = new HttpClient(new SocketsHttpHandler
+        {
+            UseProxy = false,
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.All,
+        });
+        _ownsClient = true;
     }
 
     public async Task<UpdateCheckResult> CheckAsync(UpdateOptions options, bool force = false, CancellationToken cancellationToken = default)
@@ -143,7 +183,12 @@ public sealed class UpdateService : IDisposable
             request.Headers.UserAgent.ParseAdd("LauncherHub/" + options.CurrentVersion);
             if (!string.IsNullOrWhiteSpace(options.Token))
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
-            using HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            HttpClient client = _directClient is not null &&
+                                Uri.TryCreate(options.FeedUrl, UriKind.Absolute, out Uri? feedUri) &&
+                                feedUri.IsLoopback
+                ? _directClient
+                : _client;
+            using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 string message = (int)response.StatusCode switch
@@ -182,7 +227,16 @@ public sealed class UpdateService : IDisposable
             if (DateTimeOffset.TryParse(ReadString(root, "published_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset parsed))
                 published = parsed;
 
-            UpdateCache fresh = new(options.FeedUrl, now, now, latest, url, notes, published, null);
+            List<UpdateAsset> assets = ReadAssets(root);
+            string? checksumsUrl = assets.FirstOrDefault(asset =>
+                string.Equals(asset.Name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(asset.Name, "SHA256SUMS", StringComparison.OrdinalIgnoreCase))?.Url;
+
+            UpdateCache fresh = new(options.FeedUrl, now, now, latest, url, notes, published, null)
+            {
+                Assets = assets,
+                ChecksumsUrl = checksumsUrl,
+            };
             UpdateStore.Save(options.CachePath, fresh);
             return Build(options, fresh, fromCache: false, null);
         }
@@ -207,6 +261,32 @@ public sealed class UpdateService : IDisposable
         return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
+    private static List<UpdateAsset> ReadAssets(JsonElement root)
+    {
+        List<UpdateAsset> assets = new();
+        if (!root.TryGetProperty("assets", out JsonElement list) || list.ValueKind != JsonValueKind.Array)
+            return assets;
+
+        foreach (JsonElement item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            string? name = ReadString(item, "name");
+            string? url = ReadString(item, "browser_download_url") ?? ReadString(item, "url");
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url)) continue;
+            long size = 0;
+            if (item.TryGetProperty("size", out JsonElement length) && length.ValueKind == JsonValueKind.Number)
+                length.TryGetInt64(out size);
+            string? sha256 = null;
+            string? digest = ReadString(item, "digest");
+            if (!string.IsNullOrWhiteSpace(digest) && digest!.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                sha256 = digest.Substring("sha256:".Length).ToLowerInvariant();
+            else
+                sha256 = ReadString(item, "sha256")?.ToLowerInvariant();
+            assets.Add(new UpdateAsset(name!, url!, Math.Max(0, size), sha256));
+        }
+        return assets;
+    }
+
     private static UpdateCheckResult Failure(UpdateOptions options, string error, UpdateCache? cached)
     {
         DateTimeOffset now = DateTimeOffset.Now;
@@ -226,11 +306,17 @@ public sealed class UpdateService : IDisposable
         bool hasUpdate = !string.IsNullOrWhiteSpace(cache.LatestVersion) &&
                          VersionComparer.IsNewer(cache.LatestVersion, options.CurrentVersion);
         return new UpdateCheckResult(error is null, fromCache, hasUpdate, options.CurrentVersion, cache.LatestVersion,
-            cache.Url, cache.Notes, cache.PublishedAt, error, cache.CheckedAt, cache.AttemptedAt);
+            cache.Url, cache.Notes, cache.PublishedAt, error, cache.CheckedAt, cache.AttemptedAt)
+        {
+            Assets = cache.Assets ?? (IReadOnlyList<UpdateAsset>)Array.Empty<UpdateAsset>(),
+            ChecksumsUrl = cache.ChecksumsUrl,
+        };
     }
 
     public void Dispose()
     {
-        if (_ownsClient) _client.Dispose();
+        if (!_ownsClient) return;
+        _client.Dispose();
+        _directClient?.Dispose();
     }
 }

@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\LauncherHub.Platform\LauncherHub.Platform.csproj" />
+    <InternalsVisibleTo Include="LauncherHub.App.Tests" />
   </ItemGroup>
 </Project>

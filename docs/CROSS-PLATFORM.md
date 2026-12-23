@@ -26,11 +26,12 @@ Launcher Hub 正在从 Windows 专用的 .NET Framework 4.8 WinForms 界面，�
 | 开机自启（Windows Run 键 / Linux XDG autostart / macOS LaunchAgent） | 平台层支持，设置页可开关 |
 | 托盘图标、关闭到托盘 | Avalonia 界面支持；退出时保存设置 |
 | 版本更新检查 | 共享核心 + 设置页/托盘/侧栏提示；支持本地或远程 feed、缓存与间隔限制 |
+| 一键自更新 | 设置页「立即更新并重启」：按当前平台下载发布包，校验 `SHA256SUMS.txt` / 文件摘要与 SHA-256，安全解压后替换 `app/` 与 `cli/`；失败回滚 |
 | 应用运行日志 | `<data>\logs\launcher.log`，UTF-8、1MB 轮转；记录启动/退出、未处理异常、操作与保存失败，设置页可打开日志目录 |
 | 启动参数 | `--autostart`、`--delay <秒>`、`--no-update`、`--page <页面>` |
 | CLI | `version`、`list`、`validate`、`status`、`start`、`stop`、`restart`、`automation ...`、`update check|status` |
 
-当前版本尚未提供：独立后台守护进程（自动化引擎目前运行在界面应用内）、跨平台安装包与自动更新安装、应用扫描/注册/脚手架、脚本规范检查（lint）、依赖编排的完整图形化编辑。
+当前版本尚未提供：独立后台守护进程（自动化引擎目前运行在界面应用内）、跨平台安装包（Windows 安装器/macOS 应用包/Linux 包）、应用扫描/注册/脚手架、脚本规范检查（lint）、依赖编排的完整图形化编辑。
 
 ## 环境要求
 
@@ -82,8 +83,23 @@ dotnet run --project src\LauncherHub.Cli\LauncherHub.Cli.csproj -c Release --no-
 
 产物位于 `dist\launcher-hub-<版本>-avalonia-<RID>\`，界面在 `app\`，CLI 在 `cli\`。发布流水线会把 `win-x64`、`linux-x64` 与 `osx-arm64` 的框架依赖产物打成 `launcher-hub-<版本>-avalonia-<RID>.zip` 并随 GitHub Release 一起发布；解压后运行 `app\LauncherHub.exe`（Windows）或 `app/LauncherHub`（Linux/macOS），命令行在 `cli\launcher-hub.exe` / `cli/launcher-hub`。
 
+## 一键自更新
+
+应用从发布包运行时，界面位于 `<install>\app`，命令行位于 `<install>\cli`。检查到新版本后，设置页「更新」区域会出现「立即更新并重启」：
+
+1. 更新核心只接受当前平台对应的发布资产：`launcher-hub-<版本>-avalonia-<RID>.zip`（例如 `win-x64`），并从同一 Release 的 `SHA256SUMS.txt`（或资产摘要）取得期望值。
+2. 下载到 `<install>\.launcher-hub-update\staging\<版本>-<id>`，校验 SHA-256；SHA 或大小不匹配会删除暂存并中止。校验通过后安全解压（拒绝目录穿越、符号链接、超量条目与体积），并确认 `app/` 与 `cli/` 及平台入口文件齐全。
+3. 界面收到「开始更新」后启动更新助手并退出。助手等待当前进程结束（最多 90 秒），先把旧的 `app/`、`cli/` 移到同目录的备份，再换入新目录，最后重新启动应用；任一步失败都会回滚备份并用旧版本重启。
+4. 更新过程写入 `<data>\logs\update.log`，应用操作本身仍记录在 `launcher.log`。
+
+注意：
+
+- 不要在开发目录、单目录便携运行或解压不完整的目录里点击自更新；这些布局会显示原因并禁用按钮，请手动用发布包覆盖。
+- 当前平台尚无对应发布包、或发布缺少 `SHA256SUMS.txt`/资产摘要时，更新会拒绝安装并给出原因。
+- token 仍通过 `LAUNCHERHUB_UPDATE_TOKEN` 提供；设置页没有自动静默升级，只有用户点击按钮才会下载、替换和重启。
+
 ## 迁移边界与后续方向
 
 - 旧版 Windows 界面与安装器仍是当前正式交付路径；Avalonia 版在功能对齐前不会替换它们。
-- 独立守护进程、跨平台打包（Windows 安装器/macOS 应用包/Linux 包）、更新包下载与静默更新、完整 lint 与注册推断将在后续迭代中补齐。
+- 独立守护进程、跨平台打包（Windows 安装器/macOS 应用包/Linux 包）、完整 lint 与注册推断将在后续迭代中补齐。
 - 任何跨平台代码都应保持 `Core` 不引用界面库或 `System.Windows.Forms` 等 Windows 专用 API；平台差异放在 `LauncherHub.Platform.Desktop`。

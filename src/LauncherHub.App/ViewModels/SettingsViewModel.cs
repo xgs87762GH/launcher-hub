@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using LauncherHub.App.Services;
@@ -23,6 +24,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly IShellService _shell;
     private readonly UserSettingsStore _store;
     private readonly Action<string> _applyTheme;
+    private readonly SelfUpdateService? _selfUpdate;
+    private readonly Func<UpdateOptions, bool, CancellationToken, Task<UpdateCheckResult>> _checkUpdate;
     private ThemeChoice _selectedTheme;
     private bool _autoStartEnabled;
     private string _autoStartStatus = string.Empty;
@@ -37,6 +40,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private string _updateBadgeText = string.Empty;
     private string _latestVersion = string.Empty;
     private string _notifiedVersion = string.Empty;
+    private UpdateCheckResult? _lastUpdate;
+    private bool _selfUpdateSupported;
+    private string _selfUpdateHint = string.Empty;
+    private string _selfUpdateStatus = string.Empty;
+    private bool _selfUpdateBusy;
+    private double _selfUpdateProgress;
 
     public SettingsViewModel(
         IAppPaths paths,
@@ -44,7 +53,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
         IAutoStartService autoStart,
         IShellService shell,
         UserSettingsStore store,
-        Action<string> applyTheme)
+        Action<string> applyTheme,
+        SelfUpdateService? selfUpdate = null,
+        Func<UpdateOptions, bool, CancellationToken, Task<UpdateCheckResult>>? checkUpdate = null)
     {
         _paths = paths;
         _platform = platform;
@@ -52,6 +63,22 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _shell = shell;
         _store = store;
         _applyTheme = applyTheme;
+        _selfUpdate = selfUpdate;
+        _checkUpdate = checkUpdate ?? (async (options, force, cancellationToken) =>
+        {
+            using UpdateService service = new();
+            return await service.CheckAsync(options, force, cancellationToken).ConfigureAwait(false);
+        });
+        if (selfUpdate is null)
+        {
+            _selfUpdateHint = "当前运行方式不支持自动更新，请使用发布包手动覆盖安装。";
+        }
+        else
+        {
+            SelfUpdateSupport support = selfUpdate.CheckSupport();
+            _selfUpdateSupported = support.Supported;
+            _selfUpdateHint = support.Supported ? string.Empty : support.Reason;
+        }
 
         ThemeOptions = new List<ThemeChoice>
         {
@@ -87,6 +114,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     /// <summary>Raised once per version and session when an update should be called out.</summary>
     public event Action<string>? UpdateNotificationRequested;
+
+    /// <summary>Raised after the platform helper has been started; the App must now exit.</summary>
+    public event Action? UpdateRestartRequested;
 
     public IReadOnlyList<ThemeChoice> ThemeOptions { get; }
 
@@ -191,8 +221,47 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public bool UpdateChecking
     {
         get => _updateChecking;
-        private set => SetProperty(ref _updateChecking, value);
+        private set
+        {
+            if (SetProperty(ref _updateChecking, value)) RefreshUpdateCommands();
+        }
     }
+
+    public bool SelfUpdateSupported => _selfUpdateSupported;
+
+    public string SelfUpdateHint => _selfUpdateHint;
+
+    public bool HasSelfUpdateHint => _selfUpdateHint.Length > 0;
+
+    public string SelfUpdateStatus
+    {
+        get => _selfUpdateStatus;
+        private set
+        {
+            if (SetProperty(ref _selfUpdateStatus, value))
+                OnPropertyChanged(nameof(HasSelfUpdateStatus));
+        }
+    }
+
+    public bool HasSelfUpdateStatus => _selfUpdateStatus.Length > 0;
+
+    public bool SelfUpdateBusy
+    {
+        get => _selfUpdateBusy;
+        private set
+        {
+            if (SetProperty(ref _selfUpdateBusy, value)) RefreshUpdateCommands();
+        }
+    }
+
+    public double SelfUpdateProgress
+    {
+        get => _selfUpdateProgress;
+        private set => SetProperty(ref _selfUpdateProgress, value);
+    }
+
+    public bool CanInstallUpdate =>
+        _hasUpdate && _selfUpdateSupported && !_updateChecking && !_selfUpdateBusy;
 
     public string PlatformText => _platform.OperatingSystem;
 
@@ -247,6 +316,50 @@ public sealed partial class SettingsViewModel : ViewModelBase
         return CheckForUpdatesAsync(manual: true);
     }
 
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private async Task InstallUpdateAsync()
+    {
+        if (_selfUpdate is null || _updateChecking || _selfUpdateBusy) return;
+        if (_lastUpdate is null || !_lastUpdate.HasUpdate)
+        {
+            await CheckForUpdatesAsync(manual: true).ConfigureAwait(true);
+            if (_lastUpdate is null || !_lastUpdate.HasUpdate) return;
+        }
+
+        UpdateCheckResult release = _lastUpdate;
+        SelfUpdateBusy = true;
+        SelfUpdateProgress = 0;
+        SelfUpdateStatus = "正在准备更新…";
+        try
+        {
+            string? token = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_TOKEN");
+            Progress<SelfUpdateProgress> progress = new(report =>
+            {
+                SelfUpdateProgress = Math.Max(0, Math.Min(1, report.Fraction));
+                SelfUpdateStatus = report.Message;
+            });
+            StagedUpdate staged = await _selfUpdate
+                .PrepareAsync(release, token, progress, CancellationToken.None)
+                .ConfigureAwait(true);
+            SelfUpdateProgress = 1;
+            SelfUpdateStatus = "更新已下载并通过校验，正在启动更新助手并重启…";
+            AppLog.Info("开始应用更新 v" + staged.Version);
+            _selfUpdate.Apply(staged);
+            UpdateRestartRequested?.Invoke();
+        }
+        catch (Exception ex) when (ex is SelfUpdateException or IOException or UnauthorizedAccessException or
+            InvalidOperationException or System.Net.Http.HttpRequestException or TaskCanceledException or
+            TimeoutException or PlatformNotSupportedException)
+        {
+            SelfUpdateStatus = "更新失败: " + ex.Message;
+            AppLog.Error("应用更新失败", ex);
+        }
+        finally
+        {
+            SelfUpdateBusy = false;
+        }
+    }
+
     public Task CheckForUpdatesOnStartupAsync()
     {
         return CheckUpdateOnStartup ? CheckForUpdatesAsync(manual: false) : Task.CompletedTask;
@@ -281,8 +394,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 CachePath = UpdateStore.ResolveCachePath(_paths.StateDirectory),
                 CurrentVersion = HubInfo.Version,
             };
-            using UpdateService service = new();
-            UpdateCheckResult result = await service.CheckAsync(options, force: manual).ConfigureAwait(true);
+            UpdateCheckResult result = await _checkUpdate(options, manual, CancellationToken.None).ConfigureAwait(true);
+            _lastUpdate = result;
             if (!result.Ok)
             {
                 UpdateStatus = "检查更新失败: " + result.Error;
@@ -299,8 +412,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
             {
                 UpdateStatus = "已是最新版本 " + result.CurrentVersion;
                 _releaseUrl = HubInfo.ReleasesUrl;
+                SelfUpdateStatus = string.Empty;
                 SetUpdateAvailability(false, string.Empty, notify: false);
             }
+            RefreshUpdateCommands();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Net.Http.HttpRequestException or TaskCanceledException or TimeoutException)
         {
@@ -313,9 +428,16 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    private void RefreshUpdateCommands()
+    {
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
+
     private void SetUpdateAvailability(bool available, string version, bool notify)
     {
         version ??= string.Empty;
+        if (available && version.Length > 0) version = VersionComparer.Normalize(version);
         bool changed = _hasUpdate != available || !string.Equals(_latestVersion, version, StringComparison.Ordinal);
         _hasUpdate = available;
         _latestVersion = version;
@@ -326,6 +448,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             OnPropertyChanged(nameof(UpdateBadgeText));
             OnPropertyChanged(nameof(LatestVersion));
             UpdateAvailableChanged?.Invoke(available, version);
+            RefreshUpdateCommands();
         }
         if (notify && available && version.Length > 0 &&
             !string.Equals(_notifiedVersion, version, StringComparison.OrdinalIgnoreCase))

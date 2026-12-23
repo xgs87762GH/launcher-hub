@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Styling;
 using LauncherHub.App.Services;
 using LauncherHub.Core;
+using LauncherHub.Core.IO;
 using LauncherHub.Core.Manifests;
 using LauncherHub.Core.Probing;
 using LauncherHub.Core.Processes;
@@ -35,7 +36,16 @@ public static class AppComposition
         DashboardViewModel dashboard = new(catalog, paths, shell, autoStart, platform, probe);
         AppsViewModel apps = new(catalog, paths, shell, probe, runner);
         AutomationViewModel automation = new(paths, shell, automationRuntime, catalog);
-        SettingsViewModel settings = new(paths, platform, autoStart, shell, store, ApplyTheme);
+        SelfUpdateService selfUpdate = new(new DesktopSelfUpdateLauncher(), paths.LogsDirectory);
+        try
+        {
+            selfUpdate.CleanupStale(DateTime.UtcNow.AddDays(-7));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            AppLog.Warn("清理旧更新临时文件失败: " + ex.Message);
+        }
+        SettingsViewModel settings = new(paths, platform, autoStart, shell, store, ApplyTheme, selfUpdate);
         MainWindowViewModel model = new(dashboard, apps, automation, settings, automationRuntime);
         string? page = ParsePage(Environment.GetCommandLineArgs());
         if (page is not null)

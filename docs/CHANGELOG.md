@@ -4,6 +4,23 @@
 
 本文件按版本汇总面向使用者和脚本作者的变化。0.13.0 起的版本与 GitHub Release 标签对应；更早的版本来自提交记录和当时的发布说明。发布产物（setup、portable、SHA-256）见 [Releases](https://github.com/xgs87762GH/launcher-hub/releases)。
 
+## 0.19.0（2026-12-23）
+
+### 新增
+
+- Avalonia 版一键自更新（`UpdatePackage`、`SelfUpdateDownloader`、`SelfUpdateService`、`DesktopSelfUpdateLauncher`）：检查到新版本后，在设置页点击「立即更新并重启」即可下载对应平台发布包，校验 `SHA256SUMS.txt`/资产摘要与 SHA-256，安全解压到安装目录的暂存区，验证 `app/`、`cli/` 后由更新助手备份并替换目录、失败自动回滚、完成后自动重启。
+- 自更新进度、状态与错误显示在设置页；更新过程写入 `<data>\logs\update.log`，操作日志写入 `launcher.log`。开发目录、不完整的安装布局或平台缺少发布包时明确禁用并提示原因。
+
+### 修复
+
+- 自动化运行时在释放时与计时器回调竞争，偶发 `ObjectDisposedException: Cannot access a disposed object (SemaphoreSlim)` 导致进程崩溃；释放时等待进行中的 tick，且回调获得信号量后再次检查已释放状态。
+
+### 测试
+
+- 新增 Core 自更新测试：资产选择、校验清单解析、ZIP 布局/目录穿越/体积与条目限制、真实 HTTP 下载校验、哈希失败清理。
+- 新增 App 自更新测试：安装布局识别、设置页检查更新/一键更新/失败处理、Windows 更新助手真实替换目录并重启。
+- .NET 测试 Core 81 项、App 18 项全部通过；旧版测试项目保持不回归（legacy 全量测试见 VERIFICATION/CI）。
+
 ## 0.18.2（2026-12-22）
 
 ### 修复

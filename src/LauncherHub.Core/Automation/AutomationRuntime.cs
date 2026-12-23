@@ -285,6 +285,8 @@ public sealed class AutomationRuntime : IDisposable
         if (!_gate.Wait(0)) return;
         try
         {
+            // Dispose may have completed while this queued callback was waiting for the gate.
+            if (_disposed || !IsStarted) return;
             ReloadCore();
             _engine.TickOnce(false);
         }
@@ -305,8 +307,13 @@ public sealed class AutomationRuntime : IDisposable
         _disposed = true;
         Stop();
         _timer.Dispose();
+        // Wait for an in-flight tick before disposing the engine. The semaphore itself is
+        // intentionally left undisposed: a timer callback may already be queued and will
+        // observe _disposed after acquiring it (SemaphoreSlim without a WaitHandle owns no
+        // unmanaged resources).
+        _gate.Wait();
+        _gate.Release();
         _engine.Dispose();
-        _gate.Dispose();
     }
 }
 

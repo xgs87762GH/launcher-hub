@@ -44,6 +44,15 @@ public partial class App : Application, IDisposable
                     Dispose();
                 };
                 InstallTray(desktop, window, viewModel);
+                viewModel.Settings.UpdateRestartRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        AppLog.Info("收到自更新重启请求，准备退出以完成文件替换");
+                        window.PrepareForExit();
+                        desktop.Shutdown();
+                    });
+                };
                 AppLog.Info("主窗口初始化完成");
             }
             catch (Exception ex)
