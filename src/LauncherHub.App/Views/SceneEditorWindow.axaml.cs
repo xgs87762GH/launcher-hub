@@ -22,7 +22,6 @@ public partial class SceneEditorWindow : Window
     public SceneEditorWindow()
     {
         InitializeComponent();
-        AppTextRendering.Apply(this);
     }
 
     public SceneEditorWindow(AutomationScene? scene, IReadOnlyList<AppManifest> apps,

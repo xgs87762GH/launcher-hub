@@ -3,42 +3,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
 using Avalonia.Platform;
 using LauncherHub.App.ViewModels;
 using LauncherHub.App.Views;
 using LauncherHub.Core.IO;
 
 namespace LauncherHub.App;
-
-/// <summary>
-/// Applies high-DPI text rendering quality settings to every top-level window. Windows subpixel
-/// antialiasing adds coloured fringes to the small Chinese UI glyphs at 125–200% scaling, so the
-/// UI uses grayscale antialiasing while keeping Avalonia's platform hinting defaults.
-/// </summary>
-internal static class AppTextRendering
-{
-    public static void Apply(Window window)
-    {
-        var options = new TextOptions
-        {
-            TextRenderingMode = TextRenderingMode.Antialias,
-            TextHintingMode = TextHintingMode.Unspecified,
-            BaselinePixelAlignment = BaselinePixelAlignment.Unspecified,
-        };
-        TextOptions.SetTextOptions(window, options);
-        // TextOptions is not a styled/inherited property on Avalonia 12: push to every visual
-        // once the window has built its visual tree so all TextBlocks pick it up.
-        window.Opened += (_, _) => ApplyToTree(window, options);
-    }
-
-    private static void ApplyToTree(Visual root, TextOptions options)
-    {
-        TextOptions.SetTextOptions(root, options);
-        foreach (var child in Avalonia.VisualTree.VisualExtensions.GetVisualChildren(root))
-            ApplyToTree(child, options);
-    }
-}
 
 public partial class App : Application, IDisposable
 {
