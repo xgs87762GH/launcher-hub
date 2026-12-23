@@ -43,7 +43,8 @@ public sealed record SelfUpdateDownloadOptions(
     int TimeoutSeconds = 30,
     long MaxPackageBytes = 512L * 1024 * 1024,
     int MaxEntries = 20000,
-    long MaxExtractedBytes = 1024L * 1024 * 1024);
+    long MaxExtractedBytes = 1024L * 1024 * 1024,
+    string? Proxy = null);
 
 public sealed record StagedUpdate(
     string Version,

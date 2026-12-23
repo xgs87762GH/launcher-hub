@@ -35,6 +35,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private bool _minimizeToTrayOnClose;
     private bool _checkUpdateOnStartup;
     private bool _notifyOnUpdate;
+    private bool _autoUpdate;
+    private string _updateProxy = string.Empty;
+    private string _autoAppliedVersion = string.Empty;
     private string _updateFeed = string.Empty;
     private bool _hasUpdate;
     private string _updateBadgeText = string.Empty;
@@ -91,6 +94,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _minimizeToTrayOnClose = settings.MinimizeToTrayOnClose;
         _checkUpdateOnStartup = settings.CheckUpdateOnStartup;
         _notifyOnUpdate = settings.NotifyOnUpdate;
+        _autoUpdate = settings.AutoUpdate;
+        _updateProxy = string.IsNullOrWhiteSpace(settings.UpdateProxy) ? string.Empty : settings.UpdateProxy;
         _updateFeed = string.IsNullOrWhiteSpace(settings.UpdateFeed) ? string.Empty : settings.UpdateFeed;
         _autoStartEnabled = autoStart.IsSupported && autoStart.IsEnabled;
         AutoStartStatus = !autoStart.IsSupported
@@ -193,6 +198,26 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             if (!SetProperty(ref _notifyOnUpdate, value)) return;
             SavePreferences(preferences => preferences.NotifyOnUpdate = value);
+        }
+    }
+
+    public bool AutoUpdate
+    {
+        get => _autoUpdate;
+        set
+        {
+            if (!SetProperty(ref _autoUpdate, value)) return;
+            SavePreferences(preferences => preferences.AutoUpdate = value);
+        }
+    }
+
+    public string UpdateProxy
+    {
+        get => _updateProxy;
+        set
+        {
+            if (!SetProperty(ref _updateProxy, value ?? string.Empty)) return;
+            SavePreferences(preferences => preferences.UpdateProxy = value ?? string.Empty);
         }
     }
 
@@ -326,7 +351,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
             if (_lastUpdate is null || !_lastUpdate.HasUpdate) return;
         }
 
-        UpdateCheckResult release = _lastUpdate;
+        await InstallUpdateCoreAsync(_lastUpdate).ConfigureAwait(true);
+    }
+
+    private async Task InstallUpdateCoreAsync(UpdateCheckResult release)
+    {
+        if (_selfUpdate is null || _selfUpdateBusy) return;
         SelfUpdateBusy = true;
         SelfUpdateProgress = 0;
         SelfUpdateStatus = "正在准备更新…";
@@ -339,17 +369,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 SelfUpdateStatus = report.Message;
             });
             StagedUpdate staged = await _selfUpdate
-                .PrepareAsync(release, token, progress, CancellationToken.None)
+                .PrepareAsync(release, token, progress, CancellationToken.None, ResolveProxy())
                 .ConfigureAwait(true);
             SelfUpdateProgress = 1;
             SelfUpdateStatus = "更新已下载并通过校验，正在启动更新助手并重启…";
             AppLog.Info("开始应用更新 v" + staged.Version);
             _selfUpdate.Apply(staged);
+            _autoAppliedVersion = VersionComparer.Normalize(staged.Version);
             UpdateRestartRequested?.Invoke();
         }
         catch (Exception ex) when (ex is SelfUpdateException or IOException or UnauthorizedAccessException or
             InvalidOperationException or System.Net.Http.HttpRequestException or TaskCanceledException or
-            TimeoutException or PlatformNotSupportedException)
+            TimeoutException or PlatformNotSupportedException or ArgumentException)
         {
             SelfUpdateStatus = "更新失败: " + ex.Message;
             AppLog.Error("应用更新失败", ex);
@@ -358,6 +389,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             SelfUpdateBusy = false;
         }
+    }
+
+    private string ResolveProxy()
+    {
+        string? env = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_PROXY");
+        if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
+        return (_store.Load().UpdateProxy ?? string.Empty).Trim();
     }
 
     public Task CheckForUpdatesOnStartupAsync()
@@ -391,6 +429,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             {
                 FeedUrl = feed,
                 Token = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_TOKEN"),
+                Proxy = ResolveProxy(),
                 CachePath = UpdateStore.ResolveCachePath(_paths.StateDirectory),
                 CurrentVersion = HubInfo.Version,
             };
@@ -407,6 +446,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 _releaseUrl = string.IsNullOrWhiteSpace(result.Url) ? HubInfo.ReleasesUrl : result.Url!;
                 AppLog.Info("发现新版本 " + result.LatestVersion);
                 SetUpdateAvailability(true, result.LatestVersion ?? string.Empty, notify: settings.NotifyOnUpdate);
+                string normalized = VersionComparer.Normalize(result.LatestVersion);
+                if (!manual && AutoUpdate && _selfUpdateSupported &&
+                    !string.Equals(_autoAppliedVersion, normalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    await InstallUpdateCoreAsync(result).ConfigureAwait(true);
+                }
             }
             else
             {

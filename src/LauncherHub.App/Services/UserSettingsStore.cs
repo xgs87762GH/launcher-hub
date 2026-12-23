@@ -15,6 +15,10 @@ public sealed class DesktopUserSettings
 
     public bool NotifyOnUpdate { get; set; } = true;
 
+    public bool AutoUpdate { get; set; } = true;
+
+    public string UpdateProxy { get; set; } = string.Empty;
+
     public string UpdateFeed { get; set; } = string.Empty;
 }
 
@@ -46,6 +50,7 @@ public sealed class UserSettingsStore
             DesktopUserSettings result = settings ?? new DesktopUserSettings();
             result.Theme = NormalizeTheme(result.Theme);
             result.UpdateFeed = (result.UpdateFeed ?? string.Empty).Trim();
+            result.UpdateProxy = (result.UpdateProxy ?? string.Empty).Trim();
             return result;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -60,6 +65,7 @@ public sealed class UserSettingsStore
         ArgumentNullException.ThrowIfNull(settings);
         settings.Theme = NormalizeTheme(settings.Theme);
         settings.UpdateFeed = (settings.UpdateFeed ?? string.Empty).Trim();
+        settings.UpdateProxy = (settings.UpdateProxy ?? string.Empty).Trim();
         AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(settings, SerializerOptions));
     }
 

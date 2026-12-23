@@ -23,6 +23,7 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
     private readonly HttpClient _http;
     private readonly HttpClient? _directHttp;
     private readonly bool _ownsHttp;
+    private readonly Dictionary<string, HttpClient> _proxyClients = new(StringComparer.Ordinal);
 
     public SelfUpdateDownloader(HttpClient? httpClient = null)
     {
@@ -240,7 +241,15 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
         using CancellationTokenSource headerTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         headerTimeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds)));
-        HttpClient client = _directHttp is not null && uri.IsLoopback ? _directHttp : _http;
+        HttpClient client;
+        try
+        {
+            client = ClientFor(uri, options.Proxy);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new SelfUpdateException("更新代理地址无效: " + ex.Message, ex);
+        }
         try
         {
             return await client.SendAsync(request, completion, headerTimeout.Token).ConfigureAwait(false);
@@ -252,6 +261,22 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
         catch (HttpRequestException ex)
         {
             throw new SelfUpdateException("下载失败: " + ex.Message, ex);
+        }
+    }
+
+    private HttpClient ClientFor(Uri uri, string? proxy)
+    {
+        if (_directHttp is not null && uri.IsLoopback) return _directHttp;
+        if (string.IsNullOrWhiteSpace(proxy)) return _http;
+        string key = proxy.Trim();
+        lock (_proxyClients)
+        {
+            if (!_proxyClients.TryGetValue(key, out HttpClient? client))
+            {
+                client = UpdateHttp.CreateClient(key);
+                _proxyClients[key] = client;
+            }
+            return client;
         }
     }
 
@@ -280,6 +305,11 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
 
     public void Dispose()
     {
+        lock (_proxyClients)
+        {
+            foreach (HttpClient client in _proxyClients.Values) client.Dispose();
+            _proxyClients.Clear();
+        }
         if (!_ownsHttp) return;
         _http.Dispose();
         _directHttp?.Dispose();

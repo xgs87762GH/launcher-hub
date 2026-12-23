@@ -103,6 +103,110 @@ public sealed class SelfUpdateTests
     }
 
     [AvaloniaFact]
+    public async Task AutomaticCheckDownloadsAndRestartsWhenEnabled()
+    {
+        using TempHome home = new();
+        FakeShell shell = new();
+        FakeAutoStart autoStart = new();
+        FakePlatform platform = new();
+        FakeSelfUpdateLauncher launcher = new();
+        string root = Path.Combine(home.DataDirectory, "install");
+        string app = Path.Combine(root, "app");
+        string cli = Path.Combine(root, "cli");
+        Directory.CreateDirectory(app);
+        Directory.CreateDirectory(cli);
+        File.WriteAllText(Path.Combine(app, "LauncherHub.exe"), string.Empty);
+        File.WriteAllText(Path.Combine(cli, "launcher-hub.exe"), string.Empty);
+        string staging = Path.Combine(root, ".launcher-hub-update", "staging", "0.20.0-test");
+        FakePackageDownloader downloader = new(staging, "win-x64");
+        SelfUpdateService service = new(launcher, Path.Combine(home.DataDirectory, "logs"), baseDirectory: app, runtimeIdentifier: "win-x64", downloader: downloader);
+        UserSettingsStore store = new(Path.Combine(home.StateDirectory, "desktop.json"));
+        UpdateCheckResult release = Release("0.20.0", "win-x64");
+        SettingsViewModel vm = new(
+            home, platform, autoStart, shell, store, _ => { },
+            selfUpdate: service,
+            checkUpdate: (options, force, token) => Task.FromResult(release));
+        bool restarted = false;
+        vm.UpdateRestartRequested += () => restarted = true;
+
+        Assert.True(vm.AutoUpdate);
+        await vm.CheckForUpdatesOnStartupAsync();
+
+        Assert.True(restarted);
+        Assert.NotNull(launcher.LastRequest);
+        Assert.Equal("0.20.0", launcher.LastRequest!.Version);
+        Assert.Single(downloader.Calls);
+        Assert.False(vm.SelfUpdateBusy);
+    }
+
+    [AvaloniaFact]
+    public async Task AutoUpdatePassesConfiguredProxyToCheckerAndDownloader()
+    {
+        using TempHome home = new();
+        FakeShell shell = new();
+        FakeAutoStart autoStart = new();
+        FakePlatform platform = new();
+        FakeSelfUpdateLauncher launcher = new();
+        string root = Path.Combine(home.DataDirectory, "install");
+        string app = Path.Combine(root, "app");
+        string cli = Path.Combine(root, "cli");
+        Directory.CreateDirectory(app);
+        Directory.CreateDirectory(cli);
+        File.WriteAllText(Path.Combine(app, "LauncherHub.exe"), string.Empty);
+        File.WriteAllText(Path.Combine(cli, "launcher-hub.exe"), string.Empty);
+        FakePackageDownloader downloader = new(Path.Combine(root, ".launcher-hub-update", "staging", "proxy"), "win-x64");
+        SelfUpdateService service = new(launcher, Path.Combine(home.DataDirectory, "logs"), baseDirectory: app, runtimeIdentifier: "win-x64", downloader: downloader);
+        UserSettingsStore store = new(Path.Combine(home.StateDirectory, "desktop.json"));
+        store.Save(new DesktopUserSettings { AutoUpdate = true, UpdateProxy = "http://127.0.0.1:7890" });
+        string? checkerProxy = null;
+        UpdateCheckResult release = Release("0.20.0", "win-x64");
+        SettingsViewModel vm = new(
+            home, platform, autoStart, shell, store, _ => { },
+            selfUpdate: service,
+            checkUpdate: (options, force, token) =>
+            {
+                checkerProxy = options.Proxy;
+                return Task.FromResult(release);
+            });
+
+        await vm.CheckForUpdatesOnStartupAsync();
+
+        Assert.Equal("http://127.0.0.1:7890", checkerProxy);
+        Assert.Equal("http://127.0.0.1:7890", downloader.LastOptions!.Proxy);
+    }
+
+    [Fact]
+    public void CleanupStaleRemovesLegacyBackupDirectories()
+    {
+        using TempHome home = new();
+        FakeSelfUpdateLauncher launcher = new();
+        string root = Path.Combine(home.DataDirectory, "install");
+        string app = Path.Combine(root, "app");
+        string cli = Path.Combine(root, "cli");
+        Directory.CreateDirectory(app);
+        Directory.CreateDirectory(cli);
+        File.WriteAllText(Path.Combine(app, "LauncherHub.exe"), "current");
+        File.WriteAllText(Path.Combine(cli, "launcher-hub.exe"), "current");
+        string oldApp = Path.Combine(root, "app.bak-20261223-110026");
+        string oldCli = Path.Combine(root, "cli.bak-20261223-122606");
+        string oldHelper = Path.Combine(root, ".launcher-hub-update-backup-old");
+        Directory.CreateDirectory(oldApp);
+        Directory.CreateDirectory(oldCli);
+        Directory.CreateDirectory(oldHelper);
+        File.WriteAllText(Path.Combine(oldApp, "LauncherHub.exe"), "old");
+        File.WriteAllText(Path.Combine(oldCli, "launcher-hub.exe"), "old");
+        SelfUpdateService service = new(launcher, Path.Combine(home.DataDirectory, "logs"), baseDirectory: app, runtimeIdentifier: "win-x64");
+
+        service.CleanupStale(DateTime.UtcNow);
+
+        Assert.False(Directory.Exists(oldApp));
+        Assert.False(Directory.Exists(oldCli));
+        Assert.False(Directory.Exists(oldHelper));
+        Assert.True(File.Exists(Path.Combine(app, "LauncherHub.exe")));
+        Assert.True(File.Exists(Path.Combine(cli, "launcher-hub.exe")));
+    }
+
+    [AvaloniaFact]
     public async Task InstallFailureIsShownWithoutRestart()
     {
         using TempHome home = new();
@@ -169,7 +273,7 @@ public sealed class SelfUpdateTests
         FakePlatform platform = new();
         UserSettingsStore store = new(Path.Combine(home.StateDirectory, "desktop.json"));
         string? previous = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_URL");
-        using FeedServer server = new("0.20.0", "win-x64");
+        using FeedServer server = new("99.0.0", "win-x64");
         Environment.SetEnvironmentVariable("LAUNCHERHUB_UPDATE_URL", server.Url);
         try
         {
@@ -181,11 +285,11 @@ public sealed class SelfUpdateTests
             await server.Complete;
 
             Assert.True(vm.HasUpdate);
-            Assert.Equal("0.20.0", vm.LatestVersion);
-            Assert.Equal("发现新版本 v0.20.0", vm.UpdateBadgeText);
+            Assert.Equal("99.0.0", vm.LatestVersion);
+            Assert.Equal("发现新版本 v99.0.0", vm.UpdateBadgeText);
             Assert.DoesNotContain("vv", vm.UpdateStatus, StringComparison.Ordinal);
             Assert.Contains("发现新版本", vm.UpdateStatus, StringComparison.Ordinal);
-            Assert.Equal("0.20.0", notified);
+            Assert.Equal("99.0.0", notified);
         }
         finally
         {
@@ -295,6 +399,8 @@ public sealed class SelfUpdateTests
 
         public List<string> Calls { get; } = new();
 
+        public SelfUpdateDownloadOptions? LastOptions { get; private set; }
+
         public Task<StagedUpdate> DownloadAndStageAsync(
             UpdateCheckResult release,
             SelfUpdateDownloadOptions options,
@@ -302,6 +408,7 @@ public sealed class SelfUpdateTests
             CancellationToken cancellationToken)
         {
             Calls.Add(release.LatestVersion ?? string.Empty);
+            LastOptions = options;
             if (_failure is not null) return Task.FromException<StagedUpdate>(_failure);
             Directory.CreateDirectory(Path.Combine(_staging, "app"));
             Directory.CreateDirectory(Path.Combine(_staging, "cli"));

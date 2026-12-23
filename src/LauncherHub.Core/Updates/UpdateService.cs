@@ -39,6 +39,7 @@ public sealed class UpdateOptions
 {
     public string FeedUrl { get; set; } = string.Empty;
     public string? Token { get; set; }
+    public string? Proxy { get; set; }
     public string? CachePath { get; set; }
     public string CurrentVersion { get; set; } = string.Empty;
     public int TimeoutSeconds { get; set; } = 8;
@@ -176,6 +177,7 @@ public sealed class UpdateService : IDisposable
 
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 1, 120)));
+        HttpClient? proxyClient = null;
         try
         {
             using HttpRequestMessage request = new(HttpMethod.Get, options.FeedUrl);
@@ -183,11 +185,12 @@ public sealed class UpdateService : IDisposable
             request.Headers.UserAgent.ParseAdd("LauncherHub/" + options.CurrentVersion);
             if (!string.IsNullOrWhiteSpace(options.Token))
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
-            HttpClient client = _directClient is not null &&
-                                Uri.TryCreate(options.FeedUrl, UriKind.Absolute, out Uri? feedUri) &&
-                                feedUri.IsLoopback
+            bool feedIsLoopback = Uri.TryCreate(options.FeedUrl, UriKind.Absolute, out Uri? feedUri) && feedUri.IsLoopback;
+            if (_ownsClient && !feedIsLoopback && !string.IsNullOrWhiteSpace(options.Proxy))
+                proxyClient = UpdateHttp.CreateClient(options.Proxy);
+            HttpClient client = _directClient is not null && feedIsLoopback
                 ? _directClient
-                : _client;
+                : (proxyClient ?? _client);
             using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -251,6 +254,14 @@ public sealed class UpdateService : IDisposable
         catch (JsonException)
         {
             return Failure(options, "更新源返回了无效 JSON", cached);
+        }
+        catch (ArgumentException ex)
+        {
+            return Failure(options, "更新代理无效: " + ex.Message, cached);
+        }
+        finally
+        {
+            proxyClient?.Dispose();
         }
     }
 

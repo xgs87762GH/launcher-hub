@@ -91,7 +91,7 @@ internal static class Program
         Console.WriteLine("  automation run <rule|scene> <id>  立即执行一条规则或场景");
         Console.WriteLine("  rules list|add|set|rm|enable|disable [id] [options]  管理规则");
         Console.WriteLine("  scenes list|add|set|rm|enable|disable|run [id] [options]  管理场景");
-        Console.WriteLine("  update check [--force]     检查版本更新");
+        Console.WriteLine("  update check [--force] [--feed URL] [--proxy URL]  检查版本更新");
         Console.WriteLine("  update status              查看最近一次检查缓存");
         Console.WriteLine();
         Console.WriteLine("数据目录可用环境变量覆盖: LAUNCHERHUB_HOME / LAUNCHERHUB_APPS / LAUNCHERHUB_STATE");
@@ -382,15 +382,18 @@ internal static class Program
         }
 
         string? feed = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_URL");
+        string? proxy = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_PROXY");
         for (int i = 1; i < args.Length - 1; i++)
         {
             if (string.Equals(args[i], "--feed", StringComparison.OrdinalIgnoreCase)) feed = args[i + 1];
+            if (string.Equals(args[i], "--proxy", StringComparison.OrdinalIgnoreCase)) proxy = args[i + 1];
         }
 
         UpdateOptions options = new()
         {
             FeedUrl = string.IsNullOrWhiteSpace(feed) ? HubInfo.UpdateFeedUrl : feed,
             Token = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_TOKEN"),
+            Proxy = string.IsNullOrWhiteSpace(proxy) ? null : proxy.Trim(),
             CachePath = cachePath,
             CurrentVersion = HubInfo.Version,
         };

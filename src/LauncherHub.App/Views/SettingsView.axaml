@@ -83,6 +83,21 @@
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding NotifyOnUpdate, Mode=TwoWay}"
                           VerticalAlignment="Center" />
           </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="发现新版本后静默下载并自动安装" FontSize="13.5" FontWeight="SemiBold"
+                         Foreground="{DynamicResource LhTextBrush}" />
+              <TextBlock Text="启动或后台检查发现新版本时自动下载、校验、替换并重启应用；关闭后仍需手动点击“立即更新并重启”。" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoUpdate, Mode=TwoWay}"
+                          IsEnabled="{Binding SelfUpdateSupported}" VerticalAlignment="Center" />
+          </Grid>
+          <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
+            <TextBlock Text="更新代理" Classes="label" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding UpdateProxy, Mode=TwoWay}"
+                     PlaceholderText="可选，例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080" />
+          </Grid>
+          <TextBlock Text="留空跟随系统代理；环境变量 LAUNCHERHUB_UPDATE_PROXY 优先。" Classes="muted" />
           <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
             <TextBlock Text="更新源" Classes="label" VerticalAlignment="Center" />
             <TextBox Grid.Column="1" Text="{Binding UpdateFeed, Mode=TwoWay}"

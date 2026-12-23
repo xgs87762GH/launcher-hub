@@ -55,12 +55,33 @@ public sealed class SelfUpdateService : IDisposable
             layout);
     }
 
-    /// <summary>Cleans update helpers and staging directories left by previous attempts.</summary>
+    /// <summary>Cleans update helpers, staging directories and old backups left by previous attempts.</summary>
     public void CleanupStale(DateTime cutoffUtc)
     {
         SelfUpdateSupport support = CheckSupport();
         if (!support.Supported || support.Layout is null) return;
-        string updateRoot = Path.Combine(support.Layout.RootDirectory, UpdateDirectoryName);
+        string root = support.Layout.RootDirectory;
+        string updateRoot = Path.Combine(root, UpdateDirectoryName);
+
+        // Old versions and manual zip overwrites left app.bak-*/cli.bak-* directories behind.
+        // They are never needed to run the current installation, so remove them on startup.
+        try
+        {
+            foreach (string directory in Directory.EnumerateDirectories(root))
+            {
+                string name = Path.GetFileName(directory);
+                if (!name.StartsWith("app.bak-", StringComparison.OrdinalIgnoreCase) &&
+                    !name.StartsWith("cli.bak-", StringComparison.OrdinalIgnoreCase) &&
+                    !name.StartsWith(".launcher-hub-update-backup-", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                try { Directory.Delete(directory, recursive: true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+
         if (!Directory.Exists(updateRoot)) return;
         try
         {
@@ -100,7 +121,8 @@ public sealed class SelfUpdateService : IDisposable
         UpdateCheckResult release,
         string? token,
         IProgress<SelfUpdateProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? proxy = null)
     {
         ArgumentNullException.ThrowIfNull(release);
         if (!release.HasUpdate || string.IsNullOrWhiteSpace(release.LatestVersion))
@@ -119,7 +141,8 @@ public sealed class SelfUpdateService : IDisposable
             RuntimeIdentifier: _runtimeIdentifier,
             StagingDirectory: staging,
             Token: string.IsNullOrWhiteSpace(token) ? null : token,
-            TimeoutSeconds: 60);
+            TimeoutSeconds: 60,
+            Proxy: string.IsNullOrWhiteSpace(proxy) ? null : proxy.Trim());
         return await _downloader.DownloadAndStageAsync(release, options, progress, cancellationToken).ConfigureAwait(false);
     }
 

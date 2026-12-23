@@ -165,6 +165,28 @@ function Remove-Tree([string]$Path) {
     }
 }
 
+function Move-WithRetry([string]$Source, [string]$Destination) {
+    for ($i = 0; $i -lt 30; $i++) {
+        try {
+            Move-Item -LiteralPath $Source -Destination $Destination -Force -ErrorAction Stop
+            return
+        } catch {
+            if ($i -eq 29) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
+function Stop-ProcessesUnder([string]$Root) {
+    try {
+        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.ExecutablePath -and $_.ExecutablePath.StartsWith($Root, [StringComparison]::OrdinalIgnoreCase)
+        } | ForEach-Object {
+            try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    } catch { }
+}
+
 function Start-App([string]$Exe) {
     if (-not (Test-Path -LiteralPath $Exe)) { return }
     try {
@@ -199,7 +221,8 @@ if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) {
     Write-Log ('parent process did not exit: ' + $ParentPid)
     exit 1
 }
-Start-Sleep -Milliseconds 500
+Stop-ProcessesUnder $Root
+Start-Sleep -Milliseconds 700
 
 $movedApp = $false
 $movedCli = $false
@@ -221,20 +244,23 @@ function Restore-Backup {
 try {
     New-Item -ItemType Directory -Path $backup -Force | Out-Null
     if (Test-Path -LiteralPath $appDir) {
-        Move-Item -LiteralPath $appDir -Destination $appBackup -Force -ErrorAction Stop
+        Move-WithRetry $appDir $appBackup
         $movedApp = $true
     }
     if (Test-Path -LiteralPath $cliDir) {
-        Move-Item -LiteralPath $cliDir -Destination $cliBackup -Force -ErrorAction Stop
+        Move-WithRetry $cliDir $cliBackup
         $movedCli = $true
     }
-    Move-Item -LiteralPath $stagedApp -Destination $appDir -Force -ErrorAction Stop
+    Move-WithRetry $stagedApp $appDir
     $installedApp = $true
-    Move-Item -LiteralPath $stagedCli -Destination $cliDir -Force -ErrorAction Stop
+    Move-WithRetry $stagedCli $cliDir
     $installedCli = $true
     if (-not (Test-Path -LiteralPath $appExe)) { throw 'new app executable is missing after swap' }
     Remove-Tree $backup
     Remove-Tree $Staging
+    Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'app.bak-*' -or $_.Name -like 'cli.bak-*' -or $_.Name -like '.launcher-hub-update-backup-*' } |
+        ForEach-Object { Remove-Tree $_.FullName }
     Write-Log 'update applied'
     Start-App $appExe
     Write-Log 'helper finished'
@@ -309,6 +335,16 @@ rollback() {
     rm -rf "$BACKUP"
 }
 
+move_retry() {
+    i=0
+    while [ "$i" -lt 20 ]; do
+        if mv "$1" "$2" 2>/dev/null; then return 0; fi
+        sleep 0.25
+        i=$((i + 1))
+    done
+    return 1
+}
+
 fail() {
     log "$1"
     rollback
@@ -318,20 +354,23 @@ fail() {
 
 mkdir -p "$BACKUP" || { log "cannot create backup directory"; exit 1; }
 if [ -d "$APP_DIR" ]; then
-    mv "$APP_DIR" "$APP_BACKUP" || fail "failed to back up app"
+    move_retry "$APP_DIR" "$APP_BACKUP" || fail "failed to back up app"
     MOVED_APP=1
 fi
 if [ -d "$CLI_DIR" ]; then
-    mv "$CLI_DIR" "$CLI_BACKUP" || fail "failed to back up cli"
+    move_retry "$CLI_DIR" "$CLI_BACKUP" || fail "failed to back up cli"
     MOVED_CLI=1
 fi
-mv "$STAGED_APP" "$APP_DIR" || fail "failed to install app"
+move_retry "$STAGED_APP" "$APP_DIR" || fail "failed to install app"
 INSTALLED_APP=1
-mv "$STAGED_CLI" "$CLI_DIR" || fail "failed to install cli"
+move_retry "$STAGED_CLI" "$CLI_DIR" || fail "failed to install cli"
 INSTALLED_CLI=1
 [ -f "$APP_EXE" ] || fail "new app executable is missing after swap"
 chmod +x "$ROOT/$APP_REL" "$ROOT/$CLI_REL" 2>/dev/null || true
 rm -rf "$BACKUP" "$STAGING" 2>/dev/null || true
+for d in "$ROOT"/app.bak-* "$ROOT"/cli.bak-*; do
+    [ -e "$d" ] && rm -rf "$d" 2>/dev/null || true
+done
 log "update applied"
 start_app
 log "helper finished"

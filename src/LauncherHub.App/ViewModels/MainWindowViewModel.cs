@@ -1,17 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
+using LauncherHub.App.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LauncherHub.Core;
+using LauncherHub.Core.IO;
 
 namespace LauncherHub.App.ViewModels;
 
-public sealed partial class MainWindowViewModel : ViewModelBase
+public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     private readonly SettingsViewModel _settings;
     private readonly AutomationRuntime _automationRuntime;
+    private CancellationTokenSource? _updateLoop;
+    private bool _shutdown;
     private string _autoStartText;
     private NavItem _selectedNavItem;
 
@@ -73,8 +79,36 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         _automationRuntime.Start();
         Task activation = _selectedNavItem.Page.ActivateSafeAsync();
-        if (checkForUpdates) _ = _settings.CheckForUpdatesOnStartupAsync();
+        if (checkForUpdates)
+        {
+            _ = _settings.CheckForUpdatesOnStartupAsync();
+            _updateLoop?.Cancel();
+            _updateLoop = new CancellationTokenSource();
+            _ = RunUpdateLoopAsync(_updateLoop.Token);
+        }
         return activation;
+    }
+
+    private async Task RunUpdateLoopAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                // Keep the Avalonia UI synchronization context: the settings view model
+                // raises bound-property notifications and restarts from the UI thread.
+                await Task.Delay(TimeSpan.FromHours(6), cancellationToken);
+                if (cancellationToken.IsCancellationRequested) return;
+                await _settings.CheckForUpdatesOnStartupAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Net.Http.HttpRequestException or TaskCanceledException or TimeoutException)
+        {
+            AppLog.Warn("后台更新检查失败: " + ex.Message);
+        }
     }
 
     [RelayCommand]
@@ -85,7 +119,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     public void Shutdown()
     {
+        if (_shutdown) return;
+        _shutdown = true;
+        CancellationTokenSource? loop = _updateLoop;
+        _updateLoop = null;
+        if (loop is not null)
+        {
+            try { loop.Cancel(); } catch (ObjectDisposedException) { }
+            loop.Dispose();
+        }
         _automationRuntime.Dispose();
+    }
+
+    public void Dispose()
+    {
+        Shutdown();
+        GC.SuppressFinalize(this);
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Bound by the UI.")]

@@ -150,10 +150,11 @@ dotnet run --project src\LauncherHub.App\LauncherHub.App.csproj -c Release --no-
 
 ### 版本更新提醒
 
-启动后 Hub 会在后台查询最新正式版，默认每 12 小时最多检查一次。发现新版本时，侧栏出现「发现新版」角标，托盘气泡提示一次，设置页「更新」区域显示版本号和发布说明摘要，点击可打开 Release 页面。检查结果缓存在 `state\update.json`，离线不影响使用。Avalonia 版从 Release 发布包解压安装（`app\` 与 `cli\` 同级）时，设置页还提供「立即更新并重启」：下载当前平台的 zip、校验 `SHA256SUMS.txt` 与 SHA-256、安全解压替换并重启，失败自动回滚；详见 [跨平台说明](docs/CROSS-PLATFORM.md#一键自更新)。
+启动后 Hub 会在后台查询最新正式版，默认每 12 小时最多检查一次；启动后每 6 小时还会进行一次后台检查。发现新版本时，侧栏出现「发现新版」角标，托盘气泡提示一次，设置页「更新」区域显示版本号和发布说明摘要，点击可打开 Release 页面。Avalonia 版从 Release 发布包解压安装（`app\` 与 `cli\` 同级）时，设置页提供「立即更新并重启」，并且「发现新版本后静默下载并自动安装」默认开启：启动或后台检查发现新版本时会自动下载当前平台的 zip、校验 `SHA256SUMS.txt` 与 SHA-256、安全解压替换并重启，失败自动回滚；关闭该开关后仍可手动点击「立即更新并重启」。详见 [跨平台说明](docs/CROSS-PLATFORM.md#一键自更新)。
 
-- 在设置页可以关闭「启动时检查更新」或「发现新版本时通知」。
-- `hub-cli update check` 立即检查，`hub-cli update status [--json]` 读取缓存。
+- 在设置页可以关闭「启动时检查更新」「发现新版本时通知」或「发现新版本后静默下载并自动安装」。
+- 更新源被墙时可在设置页填写「更新代理」（`http://`、`https://`、`socks5://`），或设置环境变量 `LAUNCHERHUB_UPDATE_PROXY`（优先于设置项）。
+- `hub-cli update check [--proxy <地址>]` 立即检查，`hub-cli update status [--json]` 读取缓存。
 - `hub-cli update token <令牌>` 保存可选的只读 GitHub 令牌（`update token clear` 清除），也可以设置环境变量 `LAUNCHERHUB_UPDATE_TOKEN`。
 - 自定义更新源可设置 `update.feed` 或 `LAUNCHERHUB_UPDATE_URL`。支持自托管 JSON：`{"version":"0.17.0","url":"https://...","notes":"..."}`，也兼容 GitHub Release API 的 `tag_name`/`html_url`/`body`。
 

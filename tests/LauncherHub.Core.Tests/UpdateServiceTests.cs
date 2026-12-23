@@ -143,4 +143,87 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.False(VersionComparer.IsNewer("0.18.0", "0.18.0"));
         Assert.False(VersionComparer.IsNewer("0.17.9", "0.18.0"));
     }
+
+    [Fact]
+    public void ProxyConfigurationIsValidated()
+    {
+        Assert.True(UpdateHttp.TryParseProxy(null, out Uri? none, out string? noError));
+        Assert.Null(none);
+        Assert.Null(noError);
+        Assert.True(UpdateHttp.TryParseProxy("http://127.0.0.1:7890", out Uri? http, out _));
+        Assert.Equal(7890, http!.Port);
+        Assert.True(UpdateHttp.TryParseProxy("socks5://127.0.0.1:1080", out Uri? socks, out _));
+        Assert.Equal("socks5", socks!.Scheme);
+        Assert.False(UpdateHttp.TryParseProxy("not-a-proxy", out _, out string? error));
+        Assert.Contains("代理地址无效", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NonLoopbackFeedUsesConfiguredProxy()
+    {
+        using Proxy proxy = new("{\"version\":\"0.20.0\",\"url\":\"https://example.test/release\"}");
+        using UpdateService service = new();
+        UpdateOptions options = new()
+        {
+            FeedUrl = "http://updates.invalid/latest",
+            Proxy = proxy.Url,
+            CachePath = CachePath,
+            CurrentVersion = "0.19.0",
+        };
+        UpdateCheckResult result = await service.CheckAsync(options);
+        await proxy.Complete;
+        Assert.True(result.Ok);
+        Assert.True(result.HasUpdate);
+        Assert.Equal("0.20.0", result.LatestVersion);
+        Assert.True(proxy.SawRequest);
+    }
+
+    private sealed class Proxy : IDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly Task _task;
+
+        public Proxy(string body)
+        {
+            _listener.Start();
+            int port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            Url = "http://127.0.0.1:" + port;
+            byte[] payload = Encoding.UTF8.GetBytes(body);
+            _task = Task.Run(async () =>
+            {
+                using TcpClient client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                using NetworkStream stream = client.GetStream();
+                byte[] buffer = new byte[8 * 1024];
+                int total = 0;
+                while (total < buffer.Length)
+                {
+                    int read = await stream.ReadAsync(buffer.AsMemory(total)).ConfigureAwait(false);
+                    if (read == 0) break;
+                    total += read;
+                    if (Encoding.ASCII.GetString(buffer, 0, total).Contains("\r\n\r\n", StringComparison.Ordinal))
+                    {
+                        SawRequest = true;
+                        break;
+                    }
+                }
+                string header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                                payload.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                                "\r\nConnection: close\r\n\r\n";
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(header)).ConfigureAwait(false);
+                await stream.WriteAsync(payload).ConfigureAwait(false);
+                await stream.FlushAsync().ConfigureAwait(false);
+            });
+        }
+
+        public string Url { get; }
+
+        public bool SawRequest { get; private set; }
+
+        public Task Complete => _task;
+
+        public void Dispose()
+        {
+            _listener.Stop();
+        }
+    }
 }

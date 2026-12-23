@@ -39,7 +39,7 @@ public static class AppComposition
         SelfUpdateService selfUpdate = new(new DesktopSelfUpdateLauncher(), paths.LogsDirectory);
         try
         {
-            selfUpdate.CleanupStale(DateTime.UtcNow.AddDays(-7));
+            selfUpdate.CleanupStale(DateTime.UtcNow.AddMinutes(-5));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
