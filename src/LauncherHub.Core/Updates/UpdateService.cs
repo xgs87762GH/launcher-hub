@@ -33,6 +33,9 @@ public sealed record UpdateCheckResult(
 
     /// <summary>URL of the SHA256SUMS.txt asset, when the release publishes one.</summary>
     public string? ChecksumsUrl { get; init; }
+
+    /// <summary>Which channel answered the check: a mirror name such as <c>gh-proxy.com</c> or <c>直连</c>.</summary>
+    public string? Via { get; init; }
 }
 
 public sealed class UpdateOptions
@@ -40,6 +43,9 @@ public sealed class UpdateOptions
     public string FeedUrl { get; set; } = string.Empty;
     public string? Token { get; set; }
     public string? Proxy { get; set; }
+
+    /// <summary>GitHub download accelerators to try in order before falling back to a direct request.</summary>
+    public IReadOnlyList<DownloadMirror>? Mirrors { get; set; }
     public string? CachePath { get; set; }
     public string CurrentVersion { get; set; } = string.Empty;
     public int TimeoutSeconds { get; set; } = 8;
@@ -175,17 +181,43 @@ public sealed class UpdateService : IDisposable
             return Build(options, cached, fromCache: true, cached.Error);
         }
 
+        if (!Uri.TryCreate(options.FeedUrl.Trim(), UriKind.Absolute, out Uri? feedUri) ||
+            (feedUri.Scheme != Uri.UriSchemeHttp && feedUri.Scheme != Uri.UriSchemeHttps))
+        {
+            return Failure(options, "更新源地址无效: 需要 http 或 https 地址", cached);
+        }
+
+        IReadOnlyList<DownloadCandidate> candidates = DownloadMirrorPolicy.BuildCandidates(feedUri, options.Mirrors);
+        FeedAttempt last = new(null, "检查更新失败", Retryable: false);
+        foreach (DownloadCandidate candidate in candidates)
+        {
+            last = await FetchFeedAsync(candidate, options, cancellationToken).ConfigureAwait(false);
+            if (last.Cache is not null)
+            {
+                UpdateStore.Save(options.CachePath, last.Cache);
+                return Build(options, last.Cache, fromCache: false, null) with { Via = candidate.Label };
+            }
+            if (!last.Retryable) break;
+        }
+        return Failure(options, last.Error ?? "检查更新失败", cached);
+    }
+
+    private readonly record struct FeedAttempt(UpdateCache? Cache, string? Error, bool Retryable);
+
+    private async Task<FeedAttempt> FetchFeedAsync(DownloadCandidate candidate, UpdateOptions options, CancellationToken cancellationToken)
+    {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 1, 120)));
         HttpClient? proxyClient = null;
         try
         {
-            using HttpRequestMessage request = new(HttpMethod.Get, options.FeedUrl);
+            using HttpRequestMessage request = new(HttpMethod.Get, candidate.Url);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             request.Headers.UserAgent.ParseAdd("LauncherHub/" + options.CurrentVersion);
-            if (!string.IsNullOrWhiteSpace(options.Token))
+            // Never hand a GitHub token to a third-party mirror.
+            if (!string.IsNullOrWhiteSpace(options.Token) && !candidate.IsMirror)
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
-            bool feedIsLoopback = Uri.TryCreate(options.FeedUrl, UriKind.Absolute, out Uri? feedUri) && feedUri.IsLoopback;
+            bool feedIsLoopback = candidate.Url.IsLoopback;
             if (_ownsClient && !feedIsLoopback && !string.IsNullOrWhiteSpace(options.Proxy))
                 proxyClient = UpdateHttp.CreateClient(options.Proxy);
             HttpClient client = _directClient is not null && feedIsLoopback
@@ -200,7 +232,7 @@ public sealed class UpdateService : IDisposable
                     404 => "更新源不存在（404）",
                     _ => "更新源返回 HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture),
                 };
-                return Failure(options, message, cached);
+                return new FeedAttempt(null, message, Retryable: true);
             }
 
             await using Stream stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
@@ -210,20 +242,22 @@ public sealed class UpdateService : IDisposable
             while ((read = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
             {
                 if (payload.Length + read > options.MaxResponseBytes)
-                    return Failure(options, "更新源响应超过大小上限", cached);
+                    return new FeedAttempt(null, "更新源响应超过大小上限", Retryable: false);
                 payload.Write(buffer, 0, read);
             }
 
             using JsonDocument document = JsonDocument.Parse(payload.ToArray());
             JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return Failure(options, "更新源返回了无法识别的数据", cached);
+            if (root.ValueKind != JsonValueKind.Object)
+                return new FeedAttempt(null, "更新源返回了无法识别的数据", Retryable: true);
             if (root.TryGetProperty("draft", out JsonElement draft) && draft.ValueKind == JsonValueKind.True)
-                return Failure(options, "更新源返回的是草稿版本", cached);
+                return new FeedAttempt(null, "更新源返回的是草稿版本", Retryable: false);
             if (root.TryGetProperty("prerelease", out JsonElement prerelease) && prerelease.ValueKind == JsonValueKind.True)
-                return Failure(options, "更新源返回的是预发布版本，已忽略", cached);
+                return new FeedAttempt(null, "更新源返回的是预发布版本，已忽略", Retryable: false);
 
             string? latest = ReadString(root, "tag_name") ?? ReadString(root, "version");
-            if (string.IsNullOrWhiteSpace(latest)) return Failure(options, "更新源缺少版本号", cached);
+            if (string.IsNullOrWhiteSpace(latest))
+                return new FeedAttempt(null, "更新源缺少版本号", Retryable: false);
             string? url = ReadString(root, "html_url") ?? ReadString(root, "url");
             string? notes = ReadString(root, "body") ?? ReadString(root, "notes");
             DateTimeOffset? published = null;
@@ -235,29 +269,29 @@ public sealed class UpdateService : IDisposable
                 string.Equals(asset.Name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(asset.Name, "SHA256SUMS", StringComparison.OrdinalIgnoreCase))?.Url;
 
+            DateTimeOffset now = DateTimeOffset.Now;
             UpdateCache fresh = new(options.FeedUrl, now, now, latest, url, notes, published, null)
             {
                 Assets = assets,
                 ChecksumsUrl = checksumsUrl,
             };
-            UpdateStore.Save(options.CachePath, fresh);
-            return Build(options, fresh, fromCache: false, null);
+            return new FeedAttempt(fresh, null, Retryable: false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Failure(options, "检查更新超时", cached);
+            return new FeedAttempt(null, "检查更新超时", Retryable: true);
         }
         catch (HttpRequestException ex)
         {
-            return Failure(options, "网络错误: " + ex.Message, cached);
+            return new FeedAttempt(null, "网络错误: " + ex.Message, Retryable: true);
         }
         catch (JsonException)
         {
-            return Failure(options, "更新源返回了无效 JSON", cached);
+            return new FeedAttempt(null, "更新源返回了无效 JSON", Retryable: true);
         }
         catch (ArgumentException ex)
         {
-            return Failure(options, "更新代理无效: " + ex.Message, cached);
+            return new FeedAttempt(null, "更新代理无效: " + ex.Message, Retryable: false);
         }
         finally
         {

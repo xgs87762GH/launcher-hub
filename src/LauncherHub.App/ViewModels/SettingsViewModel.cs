@@ -36,6 +36,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private bool _checkUpdateOnStartup;
     private bool _notifyOnUpdate;
     private bool _autoUpdate;
+    private bool _useUpdateMirrors = true;
+    private string _updateMirrors = string.Empty;
     private string _updateProxy = string.Empty;
     private string _autoAppliedVersion = string.Empty;
     private string _updateFeed = string.Empty;
@@ -95,6 +97,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _checkUpdateOnStartup = settings.CheckUpdateOnStartup;
         _notifyOnUpdate = settings.NotifyOnUpdate;
         _autoUpdate = settings.AutoUpdate;
+        _useUpdateMirrors = settings.UseUpdateMirrors;
+        _updateMirrors = string.IsNullOrWhiteSpace(settings.UpdateMirrors)
+            ? DownloadMirrorPolicy.DefaultConfigText
+            : settings.UpdateMirrors;
         _updateProxy = string.IsNullOrWhiteSpace(settings.UpdateProxy) ? string.Empty : settings.UpdateProxy;
         _updateFeed = string.IsNullOrWhiteSpace(settings.UpdateFeed) ? string.Empty : settings.UpdateFeed;
         _autoStartEnabled = autoStart.IsSupported && autoStart.IsEnabled;
@@ -219,6 +225,60 @@ public sealed partial class SettingsViewModel : ViewModelBase
             if (!SetProperty(ref _updateProxy, value ?? string.Empty)) return;
             SavePreferences(preferences => preferences.UpdateProxy = value ?? string.Empty);
         }
+    }
+
+    /// <summary>Whether GitHub release downloads try the accelerator mirrors first.</summary>
+    public bool UseUpdateMirrors
+    {
+        get => _useUpdateMirrors;
+        set
+        {
+            if (!SetProperty(ref _useUpdateMirrors, value)) return;
+            SavePreferences(preferences => preferences.UseUpdateMirrors = value);
+            OnPropertyChanged(nameof(MirrorChainText));
+            OnPropertyChanged(nameof(MirrorHintText));
+        }
+    }
+
+    /// <summary>Editable mirror list: one prefix or <c>name=url</c> per line, tried top to bottom.</summary>
+    public string UpdateMirrors
+    {
+        get => _updateMirrors;
+        set
+        {
+            if (!SetProperty(ref _updateMirrors, value ?? string.Empty)) return;
+            SavePreferences(preferences => preferences.UpdateMirrors = value ?? string.Empty);
+            OnPropertyChanged(nameof(MirrorChainText));
+        }
+    }
+
+    /// <summary>Resolved download order shown under the mirror editor, e.g. <c>gh-proxy.com → ghfast.top → 直连</c>.</summary>
+    public string MirrorChainText => "下载顺序：" + DownloadMirrorPolicy.Describe(ResolveMirrors());
+
+    public string MirrorHintText => _useUpdateMirrors
+        ? "GitHub 发布包与校验文件会按上方顺序尝试加速镜像，全部失败后自动回退直连。"
+        : "已关闭加速镜像，更新将直接从 GitHub 下载。";
+
+    /// <summary>
+    /// Resolves effective mirrors from the environment override, then user settings.
+    /// <c>LAUNCHERHUB_UPDATE_MIRRORS</c> accepts a list, or <c>off</c>/<c>none</c>/<c>0</c> to disable.
+    /// </summary>
+    public IReadOnlyList<DownloadMirror> ResolveMirrors()
+    {
+        string? env = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_MIRRORS");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            string value = env!.Trim();
+            if (value.Equals("off", StringComparison.OrdinalIgnoreCase) ||
+                value.Equals("none", StringComparison.OrdinalIgnoreCase) ||
+                value == "0")
+            {
+                return Array.Empty<DownloadMirror>();
+            }
+            return DownloadMirrorPolicy.Resolve(value, enabled: true);
+        }
+        DesktopUserSettings settings = _store.Load();
+        return DownloadMirrorPolicy.Resolve(settings.UpdateMirrors, settings.UseUpdateMirrors);
     }
 
     public string UpdateFeed
@@ -369,7 +429,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 SelfUpdateStatus = report.Message;
             });
             StagedUpdate staged = await _selfUpdate
-                .PrepareAsync(release, token, progress, CancellationToken.None, ResolveProxy())
+                .PrepareAsync(release, token, progress, CancellationToken.None, ResolveProxy(), ResolveMirrors())
                 .ConfigureAwait(true);
             SelfUpdateProgress = 1;
             SelfUpdateStatus = "更新已下载并通过校验，正在启动更新助手并重启…";
@@ -430,6 +490,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 FeedUrl = feed,
                 Token = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_TOKEN"),
                 Proxy = ResolveProxy(),
+                Mirrors = ResolveMirrors(),
                 CachePath = UpdateStore.ResolveCachePath(_paths.StateDirectory),
                 CurrentVersion = HubInfo.Version,
             };
@@ -442,7 +503,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
             }
             else if (result.HasUpdate)
             {
-                UpdateStatus = "发现新版本 " + result.LatestVersion + "（当前 " + result.CurrentVersion + "）";
+                string via = string.IsNullOrWhiteSpace(result.Via) || result.Via == "直连" ? string.Empty : " · 经 " + result.Via;
+                UpdateStatus = "发现新版本 " + result.LatestVersion + "（当前 " + result.CurrentVersion + "）" + via;
                 _releaseUrl = string.IsNullOrWhiteSpace(result.Url) ? HubInfo.ReleasesUrl : result.Url!;
                 AppLog.Info("发现新版本 " + result.LatestVersion);
                 SetUpdateAvailability(true, result.LatestVersion ?? string.Empty, notify: settings.NotifyOnUpdate);

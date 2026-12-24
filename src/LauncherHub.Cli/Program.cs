@@ -94,7 +94,8 @@ internal static class Program
         Console.WriteLine("  automation run <rule|scene> <id>  立即执行一条规则或场景");
         Console.WriteLine("  rules list|add|set|rm|enable|disable [id] [options]  管理规则");
         Console.WriteLine("  scenes list|add|set|rm|enable|disable|run [id] [options]  管理场景");
-        Console.WriteLine("  update check [--force] [--feed URL] [--proxy URL]  检查版本更新");
+        Console.WriteLine("  update check [--force] [--feed URL] [--proxy URL] [--mirror URL]... [--no-mirror] [--json]");
+        Console.WriteLine("                             检查版本更新（默认经 gh-proxy.com、ghfast.top 加速，失败回退直连）");
         Console.WriteLine("  update status              查看最近一次检查缓存");
         Console.WriteLine();
         Console.WriteLine("数据目录可用环境变量覆盖: LAUNCHERHUB_HOME / LAUNCHERHUB_APPS / LAUNCHERHUB_STATE");
@@ -418,11 +419,18 @@ internal static class Program
             if (string.Equals(args[i], "--proxy", StringComparison.OrdinalIgnoreCase)) proxy = args[i + 1];
         }
 
+        if (!TryResolveCliMirrors(args, out IReadOnlyList<DownloadMirror> mirrors, out string? mirrorError))
+        {
+            Console.Error.WriteLine(mirrorError);
+            return 2;
+        }
+
         UpdateOptions options = new()
         {
             FeedUrl = string.IsNullOrWhiteSpace(feed) ? HubInfo.UpdateFeedUrl : feed,
             Token = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_TOKEN"),
             Proxy = string.IsNullOrWhiteSpace(proxy) ? null : proxy.Trim(),
+            Mirrors = mirrors,
             CachePath = cachePath,
             CurrentVersion = HubInfo.Version,
         };
@@ -438,7 +446,8 @@ internal static class Program
         }
         else if (result.HasUpdate)
         {
-            Console.WriteLine("发现新版本 " + result.LatestVersion + "（当前 " + result.CurrentVersion + "）");
+            string via = string.IsNullOrWhiteSpace(result.Via) ? string.Empty : " · 经 " + result.Via;
+            Console.WriteLine("发现新版本 " + result.LatestVersion + "（当前 " + result.CurrentVersion + "）" + via);
             if (!string.IsNullOrEmpty(result.Url)) Console.WriteLine(result.Url);
         }
         else
@@ -447,6 +456,62 @@ internal static class Program
         }
 
         return result.Ok ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Resolves mirrors for <c>update check</c>: explicit <c>--mirror</c> entries win, then
+    /// <c>--no-mirror</c>, then <c>LAUNCHERHUB_UPDATE_MIRRORS</c> (or <c>off</c> to disable),
+    /// otherwise the built-in defaults (gh-proxy.com primary, ghfast.top backup).
+    /// </summary>
+    private static bool TryResolveCliMirrors(
+        string[] args,
+        out IReadOnlyList<DownloadMirror> mirrors,
+        out string? error)
+    {
+        mirrors = DownloadMirrorPolicy.Defaults;
+        error = null;
+        List<string> custom = new();
+        bool disable = false;
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (string.Equals(args[i], "--no-mirror", StringComparison.OrdinalIgnoreCase)) disable = true;
+            if (string.Equals(args[i], "--mirror", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                custom.Add(args[i + 1]);
+        }
+        if (disable && custom.Count > 0)
+        {
+            error = "--no-mirror 与 --mirror 不能同时使用";
+            return false;
+        }
+        if (disable)
+        {
+            mirrors = Array.Empty<DownloadMirror>();
+            return true;
+        }
+        if (custom.Count > 0)
+        {
+            List<string> invalid = new();
+            IReadOnlyList<DownloadMirror> parsed = DownloadMirrorPolicy.Parse(string.Join("\n", custom), invalid);
+            if (invalid.Count > 0)
+            {
+                error = "加速镜像地址无效: " + string.Join("、", invalid);
+                return false;
+            }
+            mirrors = parsed;
+            return true;
+        }
+        string? env = Environment.GetEnvironmentVariable("LAUNCHERHUB_UPDATE_MIRRORS");
+        if (string.IsNullOrWhiteSpace(env)) return true;
+        string value = env!.Trim();
+        if (value.Equals("off", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("none", StringComparison.OrdinalIgnoreCase) ||
+            value == "0")
+        {
+            mirrors = Array.Empty<DownloadMirror>();
+            return true;
+        }
+        mirrors = DownloadMirrorPolicy.Resolve(value, enabled: true);
+        return true;
     }
 
     private static TimeSpan ParseDuration(string? value)

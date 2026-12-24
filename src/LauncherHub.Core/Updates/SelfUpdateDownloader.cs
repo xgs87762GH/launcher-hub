@@ -164,8 +164,8 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
 
     private async Task<string> DownloadStringAsync(string url, string label, SelfUpdateDownloadOptions options, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(url, options, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw HttpFailure(label, response);
+        MirrorResponse fetched = await SendWithFallbackAsync(url, label, options, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = fetched.Response;
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using MemoryStream buffer = new();
         byte[] chunk = new byte[8192];
@@ -186,11 +186,14 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
         IProgress<SelfUpdateProgress>? progress,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(package.Url, options, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw HttpFailure(package.Name, response);
+        MirrorResponse fetched = await SendWithFallbackAsync(package.Url, package.Name, options, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = fetched.Response;
+        string via = fetched.Candidate.Label;
         long contentLength = response.Content.Headers.ContentLength ?? package.Size;
         if (contentLength > options.MaxPackageBytes)
             throw new SelfUpdateException("更新包超过允许的最大大小");
+        progress?.Report(new SelfUpdateProgress(SelfUpdateStage.DownloadingPackage, 0.1,
+            "正在" + (fetched.Candidate.IsMirror ? "通过 " + via + " " : string.Empty) + "下载 " + package.Name));
 
         await using Stream source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         await using FileStream target = new(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -213,8 +216,8 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
                     ? 0.1 + Math.Min(1.0, (double)total / contentLength) * 0.68
                     : 0.45;
                 string message = contentLength > 0
-                    ? "正在下载 " + Math.Min(100, (int)(total * 100 / contentLength)) + "%"
-                    : "正在下载 " + (total / (1024 * 1024 + 1)) + " MB";
+                    ? "正在下载 " + Math.Min(100, (int)(total * 100 / contentLength)) + "%" + (fetched.Candidate.IsMirror ? " · " + via : string.Empty)
+                    : "正在下载 " + (total / (1024 * 1024 + 1)) + " MB" + (fetched.Candidate.IsMirror ? " · " + via : string.Empty);
                 progress.Report(new SelfUpdateProgress(SelfUpdateStage.DownloadingPackage, fraction, message));
             }
         }
@@ -224,8 +227,15 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
-    private async Task<HttpResponseMessage> SendAsync(
+    private readonly record struct MirrorResponse(HttpResponseMessage Response, DownloadCandidate Candidate);
+
+    /// <summary>
+    /// Tries each configured accelerator in order and finally the original URL. A failed mirror
+    /// (network error, timeout, non-2xx) is skipped so one dead proxy never blocks an update.
+    /// </summary>
+    private async Task<MirrorResponse> SendWithFallbackAsync(
         string url,
+        string label,
         SelfUpdateDownloadOptions options,
         HttpCompletionOption completion,
         CancellationToken cancellationToken)
@@ -235,16 +245,63 @@ public sealed class SelfUpdateDownloader : IUpdatePackageDownloader, IDisposable
         {
             throw new SelfUpdateException("更新地址无效: " + url);
         }
-        using HttpRequestMessage request = new(HttpMethod.Get, uri);
+
+        IReadOnlyList<DownloadCandidate> candidates = DownloadMirrorPolicy.BuildCandidates(uri, options.Mirrors);
+        SelfUpdateException? lastError = null;
+        List<string> tried = new();
+        foreach (DownloadCandidate candidate in candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            tried.Add(candidate.Label);
+            try
+            {
+                HttpResponseMessage response = await SendOnceAsync(candidate, options, completion, cancellationToken).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode) return new MirrorResponse(response, candidate);
+                lastError = HttpFailure(label, response);
+                response.Dispose();
+            }
+            catch (SelfUpdateException ex)
+            {
+                lastError = ex;
+            }
+            catch (HttpRequestException ex)
+            {
+                lastError = new SelfUpdateException("下载失败: " + ex.Message, ex);
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                lastError = new SelfUpdateException("下载超时", ex);
+            }
+        }
+
+        SelfUpdateException failure = lastError ?? new SelfUpdateException("下载 " + label + " 失败");
+        if (tried.Count > 1)
+        {
+            string message = failure.Message + "（已尝试: " + string.Join("、", tried) + "）";
+            throw failure.InnerException is null
+                ? new SelfUpdateException(message)
+                : new SelfUpdateException(message, failure.InnerException);
+        }
+        throw failure;
+    }
+
+    private async Task<HttpResponseMessage> SendOnceAsync(
+        DownloadCandidate candidate,
+        SelfUpdateDownloadOptions options,
+        HttpCompletionOption completion,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, candidate.Url);
         request.Headers.UserAgent.ParseAdd("LauncherHub/" + HubInfo.Version);
-        if (!string.IsNullOrWhiteSpace(options.Token))
+        // Never leak a GitHub token to a third-party accelerator.
+        if (!string.IsNullOrWhiteSpace(options.Token) && !candidate.IsMirror)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Token);
         using CancellationTokenSource headerTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         headerTimeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds)));
         HttpClient client;
         try
         {
-            client = ClientFor(uri, options.Proxy);
+            client = ClientFor(candidate.Url, options.Proxy);
         }
         catch (ArgumentException ex)
         {

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using LauncherHub.Core.IO;
 
@@ -7,7 +9,8 @@ namespace LauncherHub.App.Services;
 
 public sealed class DesktopUserSettings
 {
-    public string Theme { get; set; } = "System";
+    /// <summary>Defaults to the Aurora dark theme; "System" and "Light" remain available.</summary>
+    public string Theme { get; set; } = "Dark";
 
     public bool MinimizeToTrayOnClose { get; set; } = true;
 
@@ -16,6 +19,12 @@ public sealed class DesktopUserSettings
     public bool NotifyOnUpdate { get; set; } = true;
 
     public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>Whether GitHub release downloads go through accelerator mirrors before direct.</summary>
+    public bool UseUpdateMirrors { get; set; } = true;
+
+    /// <summary>Mirror prefix list, one per line. Blank means the built-in defaults (gh-proxy.com, ghfast.top).</summary>
+    public string UpdateMirrors { get; set; } = string.Empty;
 
     public string UpdateProxy { get; set; } = string.Empty;
 
@@ -51,6 +60,7 @@ public sealed class UserSettingsStore
             result.Theme = NormalizeTheme(result.Theme);
             result.UpdateFeed = (result.UpdateFeed ?? string.Empty).Trim();
             result.UpdateProxy = (result.UpdateProxy ?? string.Empty).Trim();
+            result.UpdateMirrors = NormalizeMirrors(result.UpdateMirrors);
             return result;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -66,16 +76,28 @@ public sealed class UserSettingsStore
         settings.Theme = NormalizeTheme(settings.Theme);
         settings.UpdateFeed = (settings.UpdateFeed ?? string.Empty).Trim();
         settings.UpdateProxy = (settings.UpdateProxy ?? string.Empty).Trim();
+        settings.UpdateMirrors = NormalizeMirrors(settings.UpdateMirrors);
         AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(settings, SerializerOptions));
+    }
+
+    /// <summary>Keeps user-entered mirror lines but trims each line and drops blank ones.</summary>
+    public static string NormalizeMirrors(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        IEnumerable<string> lines = value!
+            .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0);
+        return string.Join("\n", lines);
     }
 
     public static string NormalizeTheme(string? theme)
     {
         return theme switch
         {
+            "System" => "System",
             "Light" => "Light",
-            "Dark" => "Dark",
-            _ => "System",
+            _ => "Dark",
         };
     }
 }

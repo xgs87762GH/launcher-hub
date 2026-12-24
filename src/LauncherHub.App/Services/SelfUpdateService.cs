@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -122,7 +123,8 @@ public sealed class SelfUpdateService : IDisposable
         string? token,
         IProgress<SelfUpdateProgress>? progress,
         CancellationToken cancellationToken,
-        string? proxy = null)
+        string? proxy = null,
+        IReadOnlyList<DownloadMirror>? mirrors = null)
     {
         ArgumentNullException.ThrowIfNull(release);
         if (!release.HasUpdate || string.IsNullOrWhiteSpace(release.LatestVersion))
@@ -142,7 +144,8 @@ public sealed class SelfUpdateService : IDisposable
             StagingDirectory: staging,
             Token: string.IsNullOrWhiteSpace(token) ? null : token,
             TimeoutSeconds: 60,
-            Proxy: string.IsNullOrWhiteSpace(proxy) ? null : proxy.Trim());
+            Proxy: string.IsNullOrWhiteSpace(proxy) ? null : proxy.Trim(),
+            Mirrors: mirrors);
         return await _downloader.DownloadAndStageAsync(release, options, progress, cancellationToken).ConfigureAwait(false);
     }
 

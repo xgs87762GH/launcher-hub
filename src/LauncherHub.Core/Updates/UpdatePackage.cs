@@ -44,7 +44,8 @@ public sealed record SelfUpdateDownloadOptions(
     long MaxPackageBytes = 512L * 1024 * 1024,
     int MaxEntries = 20000,
     long MaxExtractedBytes = 1024L * 1024 * 1024,
-    string? Proxy = null);
+    string? Proxy = null,
+    IReadOnlyList<DownloadMirror>? Mirrors = null);
 
 public sealed record StagedUpdate(
     string Version,
