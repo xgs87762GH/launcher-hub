@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Web.Script.Serialization;
 using LauncherHub.Core;
@@ -1262,27 +1263,84 @@ namespace LauncherHub.Setup
         }
     }
 
-    /// <summary>WScript.Shell is the only shortcut writer available without extra dependencies.</summary>
+    /// <summary>Creates shortcuts with the Unicode IShellLinkW COM interface (locale independent).</summary>
     internal static class Shortcut
     {
+        private const string ShellLinkClsid = "00021401-0000-0000-C000-000000000046";
+
+        [ComImport]
+        [Guid("000214F9-0000-0000-C000-000000000046")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IShellLinkW
+        {
+            void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszFile, int cchMaxPath, IntPtr pfd, int fFlags);
+            void GetIDList(out IntPtr ppidl);
+            void SetIDList(IntPtr pidl);
+            void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszName, int cchMaxName);
+            void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+            void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszDir, int cchMaxPath);
+            void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
+            void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszArgs, int cchMaxPath);
+            void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
+            void GetHotkey(out short pwHotkey);
+            void SetHotkey(short wHotkey);
+            void GetShowCmd(out int piShowCmd);
+            void SetShowCmd(int iShowCmd);
+            void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszIconPath, int cchIconPath, out int piIcon);
+            void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
+            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, int dwReserved);
+            void Resolve(IntPtr hwnd, int fFlags);
+            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+        }
+
+        [ComImport]
+        [Guid("0000010b-0000-0000-C000-000000000046")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPersistFile
+        {
+            void GetClassID(out Guid pClassID);
+            [PreserveSig] int IsDirty();
+            void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+            void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+            void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+            void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+        }
+
         public static void Create(string linkPath, string targetPath, string arguments, string workingDirectory,
             string iconLocation, string description)
         {
-            object shell = null;
-            object link = null;
+            object com = null;
             try
             {
-                var type = Type.GetTypeFromProgID("WScript.Shell");
-                if (type == null) throw new InvalidOperationException("WScript.Shell 不可用");
-                shell = Activator.CreateInstance(type);
-                link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { linkPath });
-                var linkType = link.GetType();
-                linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { targetPath });
-                linkType.InvokeMember("Arguments", BindingFlags.SetProperty, null, link, new object[] { arguments ?? string.Empty });
-                linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { workingDirectory ?? string.Empty });
-                linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { iconLocation ?? string.Empty });
-                linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { description ?? string.Empty });
-                linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+                var type = Type.GetTypeFromCLSID(new Guid(ShellLinkClsid));
+                if (type == null) throw new InvalidOperationException("系统快捷方式组件不可用");
+                com = Activator.CreateInstance(type);
+                if (com == null) throw new InvalidOperationException("系统快捷方式组件不可用");
+                var link = (IShellLinkW)com;
+                link.SetPath(targetPath);
+                link.SetArguments(arguments ?? string.Empty);
+                link.SetWorkingDirectory(workingDirectory ?? string.Empty);
+                link.SetDescription(description ?? string.Empty);
+                if (!string.IsNullOrEmpty(iconLocation))
+                {
+                    var iconPath = iconLocation;
+                    var iconIndex = 0;
+                    var comma = iconLocation.LastIndexOf(',');
+                    if (comma > 0)
+                    {
+                        int parsed;
+                        if (int.TryParse(iconLocation.Substring(comma + 1), NumberStyles.Integer,
+                                CultureInfo.InvariantCulture, out parsed))
+                        {
+                            iconIndex = parsed;
+                            iconPath = iconLocation.Substring(0, comma);
+                        }
+                    }
+                    link.SetIconLocation(iconPath, iconIndex);
+                }
+                var parent = Path.GetDirectoryName(linkPath);
+                if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                ((IPersistFile)com).Save(linkPath, true);
             }
             catch (Exception ex)
             {
@@ -1290,15 +1348,11 @@ namespace LauncherHub.Setup
             }
             finally
             {
-                if (link != null && MarshalIsCom(link)) System.Runtime.InteropServices.Marshal.ReleaseComObject(link);
-                if (shell != null && MarshalIsCom(shell)) System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
+                if (com != null && Marshal.IsComObject(com))
+                {
+                    try { Marshal.FinalReleaseComObject(com); } catch { }
+                }
             }
-        }
-
-        private static bool MarshalIsCom(object value)
-        {
-            try { return System.Runtime.InteropServices.Marshal.IsComObject(value); }
-            catch { return false; }
         }
     }
 }

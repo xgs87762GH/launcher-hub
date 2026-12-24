@@ -27,6 +27,71 @@ public static class LongPathName
         }
     }
 }
+
+public static class ShortcutInfo
+{
+    private const string ShellLinkClsid = "00021401-0000-0000-C000-000000000046";
+
+    [ComImport]
+    [Guid("000214F9-0000-0000-C000-000000000046")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellLinkW
+    {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszFile, int cchMaxPath, IntPtr pfd, int fFlags);
+        void GetIDList(out IntPtr ppidl);
+        void SetIDList(IntPtr pidl);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszName, int cchMaxName);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszDir, int cchMaxPath);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszArgs, int cchMaxPath);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
+        void GetHotkey(out short pwHotkey);
+        void SetHotkey(short wHotkey);
+        void GetShowCmd(out int piShowCmd);
+        void SetShowCmd(int iShowCmd);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszIconPath, int cchIconPath, out int piIcon);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, int dwReserved);
+        void Resolve(IntPtr hwnd, int fFlags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+    }
+
+    [ComImport]
+    [Guid("0000010b-0000-0000-C000-000000000046")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPersistFile
+    {
+        void GetClassID(out Guid pClassID);
+        [PreserveSig] int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string ppszFileName);
+    }
+
+    public static string TargetPath(string linkPath)
+    {
+        object com = null;
+        try
+        {
+            var type = Type.GetTypeFromCLSID(new Guid(ShellLinkClsid));
+            com = Activator.CreateInstance(type);
+            var link = (IShellLinkW)com;
+            ((IPersistFile)com).Load(linkPath, 0);
+            var sb = new StringBuilder(1024);
+            link.GetPath(sb, sb.Capacity, IntPtr.Zero, 0);
+            return sb.ToString();
+        }
+        finally
+        {
+            if (com != null && Marshal.IsComObject(com))
+            {
+                try { Marshal.FinalReleaseComObject(com); } catch { }
+            }
+        }
+    }
+}
 '@
 $root = Split-Path -Parent $PSScriptRoot
 $passed = 0
@@ -51,6 +116,18 @@ function Wait-Deleted {
         Start-Sleep -Milliseconds 250
     }
     return -not (Test-Path $Path)
+}
+
+function Normalize-Path {
+    param([string]$Path)
+    if (-not $Path) { return '' }
+    try { return [LongPathName]::Of([IO.Path]::GetFullPath($Path.Trim('"'))).TrimEnd('\') }
+    catch { return $Path.Trim('"').TrimEnd('\') }
+}
+
+function Same-Path {
+    param([string]$Left, [string]$Right)
+    return ([string]::Equals((Normalize-Path $Left), (Normalize-Path $Right), [StringComparison]::OrdinalIgnoreCase))
 }
 
 function Dump-Logs {
@@ -90,7 +167,15 @@ Check 'setup package is not empty' ((Get-Item $setup).Length -gt 500KB) ([string
 
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force }
-if (Test-Path (Join-Path $desktop 'Launcher Hub Test.lnk')) { Remove-Item (Join-Path $desktop 'Launcher Hub Test.lnk') -Force }
+foreach ($linkName in @('Launcher Hub Test.lnk', ('Launcher Hub Test (' + [char]0x7ECF + [char]0x5178 + [char]0x7248 + ').lnk'))) {
+    $linkPath = Join-Path $desktop $linkName
+    if (Test-Path $linkPath) { Remove-Item $linkPath -Force }
+}
+if (Test-Path $menu) { Remove-Item $menu -Recurse -Force }
+$runKeyItem = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
+if ($runKeyItem -and ($runKeyItem.PSObject.Properties.Name -contains $appId)) {
+    Remove-ItemProperty -Path $runKey -Name $appId -ErrorAction SilentlyContinue
+}
 
 $target = Join-Path $work 'install'
 
@@ -98,6 +183,7 @@ $target = Join-Path $work 'install'
 Write-Host ''
 Write-Host '[1] silent install'
 $p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $target)) + $setupArgs) -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $target }
 Check 'install exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
 Check 'hub.exe installed' (Test-Path (Join-Path $target 'bin\hub.exe'))
 if ($expectAvalonia) {
@@ -124,7 +210,8 @@ if (Test-Path $uninstallKey) {
     Check 'registry version' ($entry.DisplayVersion -eq $version) $entry.DisplayVersion
     Check 'registry uninstall string' ($entry.UninstallString -like '*uninstall.exe*') $entry.UninstallString
     if ($expectAvalonia) {
-        Check 'registry display icon points at Avalonia' ($entry.DisplayIcon -ieq ((Join-Path $target 'app\LauncherHub.exe') + ',0')) $entry.DisplayIcon
+        $displayIcon = ([string]$entry.DisplayIcon).Trim('"') -replace ',\d+$', ''
+        Check 'registry display icon points at Avalonia' (Same-Path $displayIcon (Join-Path $target 'app\LauncherHub.exe')) $entry.DisplayIcon
     } else {
         Check 'registry display icon' ($entry.DisplayIcon -like '*hub.exe,0') $entry.DisplayIcon
     }
@@ -153,6 +240,7 @@ $shortcutTarget = Join-Path $work 'shortcut'
 $classicDesk = Join-Path $desktop ('Launcher Hub Test (' + [char]0x7ECF + [char]0x5178 + [char]0x7248 + ').lnk')
 $shortcutArgs = @(('/APPID=' + $appId), '/DESKTOP=1', '/STARTMENU=1', '/LAUNCH=0', '/AUTOSTART=1')
 $p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $shortcutTarget)) + $shortcutArgs) -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $shortcutTarget }
 Check 'shortcut install exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
 $deskLink = Join-Path $desktop 'Launcher Hub Test.lnk'
 Check 'desktop shortcut created' (Test-Path $deskLink)
@@ -160,32 +248,33 @@ if (Test-Path $deskLink) {
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($deskLink)
     if ($expectAvalonia) {
-        Check 'desktop shortcut points at Avalonia' ($link.TargetPath -ieq (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $link.TargetPath
+        Check 'desktop shortcut points at Avalonia' (Same-Path $link.TargetPath (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $link.TargetPath
         Check 'classic desktop shortcut kept' (Test-Path $classicDesk)
         if (Test-Path $classicDesk) {
-            $classic = $shell.CreateShortcut($classicDesk)
-            Check 'classic shortcut points at hub.exe' ($classic.TargetPath -ieq (Join-Path $shortcutTarget 'bin\hub.exe')) $classic.TargetPath
+            $classicTarget = [ShortcutInfo]::TargetPath($classicDesk)
+            Check 'classic shortcut points at hub.exe' (Same-Path $classicTarget (Join-Path $shortcutTarget 'bin\hub.exe')) $classicTarget
         }
     } else {
-        Check 'desktop shortcut points at classic hub' ($link.TargetPath -ieq (Join-Path $shortcutTarget 'bin\hub.exe')) $link.TargetPath
+        Check 'desktop shortcut points at classic hub' (Same-Path $link.TargetPath (Join-Path $shortcutTarget 'bin\hub.exe')) $link.TargetPath
     }
     $menuLink = Join-Path $menu 'Launcher Hub Test.lnk'
     Check 'start menu shortcut created' (Test-Path $menuLink)
     if (Test-Path $menuLink) {
         $start = $shell.CreateShortcut($menuLink)
         if ($expectAvalonia) {
-            Check 'start menu shortcut points at Avalonia' ($start.TargetPath -ieq (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $start.TargetPath
+            Check 'start menu shortcut points at Avalonia' (Same-Path $start.TargetPath (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $start.TargetPath
         } else {
-            Check 'start menu shortcut points at classic hub' ($start.TargetPath -ieq (Join-Path $shortcutTarget 'bin\hub.exe')) $start.TargetPath
+            Check 'start menu shortcut points at classic hub' (Same-Path $start.TargetPath (Join-Path $shortcutTarget 'bin\hub.exe')) $start.TargetPath
         }
     }
 }
 $runNow = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
 $runCmd = if ($runNow -and ($runNow.PSObject.Properties.Name -contains $appId)) { [string]$runNow.$appId } else { '' }
+$runExe = if ($runCmd -match '^\s*"([^"]+)"') { $Matches[1] } else { '' }
 if ($expectAvalonia) {
-    Check 'autostart points at Avalonia' ($runCmd -like ('*' + (Join-Path $shortcutTarget 'app\LauncherHub.exe') + '*')) $runCmd
+    Check 'autostart points at Avalonia' (Same-Path $runExe (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $runCmd
 } else {
-    Check 'autostart points at classic hub' ($runCmd -like ('*' + (Join-Path $shortcutTarget 'bin\hub.exe') + '*')) $runCmd
+    Check 'autostart points at classic hub' (Same-Path $runExe (Join-Path $shortcutTarget 'bin\hub.exe')) $runCmd
 }
 $p = Start-Process -FilePath (Join-Path $shortcutTarget 'bin\uninstall.exe') -ArgumentList @('/S', '/PURGE') -Wait -PassThru
 if ($p.ExitCode -ne 0) { Dump-Logs $shortcutTarget }
