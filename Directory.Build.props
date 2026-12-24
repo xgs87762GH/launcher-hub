@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <VersionPrefix>0.21.1</VersionPrefix>
+    <VersionPrefix>0.22.0</VersionPrefix>
     <NeutralLanguage>zh-CN</NeutralLanguage>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
