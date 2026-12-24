@@ -20,8 +20,8 @@
 脚本按顺序做这些事：
 
 1. 检查工作区是否干净（`-Force` 才允许带未提交改动）；
-2. 计算新版本，写入 `src\Core\HubInfo.cs`、`src\App\AssemblyInfo.cs`、`src\Cli\AssemblyInfo.cs`；
-3. `build.ps1 -Target setup` 产出安装包；配置了证书时自动 `-Sign`；
+2. 计算新版本，写入 `src\Core\HubInfo.cs`、`src\App\AssemblyInfo.cs`、`src\Cli\AssemblyInfo.cs` 与 `Directory.Build.props`；
+3. 先发布自包含 Avalonia 安装负载，再用 `build.ps1 -Target setup -AvaloniaZip ...` 产出安装包；配置了证书时自动 `-Sign`；
 4. `tools\make-portable.ps1 -SkipBuild` 产出便携包；
 5. 跑 `tests\smoke.ps1`、`dashboard.ps1`、`ui.ps1`、`installer.ps1`、`release.ps1`；
 6. 写 `dist\SHA256SUMS.txt` 与 `dist\release-notes.md`；

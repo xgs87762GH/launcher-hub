@@ -12,7 +12,7 @@
 
 ### 修复
 
-- 发布脚本同步写入 `Directory.Build.props` 的 `VersionPrefix`，确保 Avalonia 版、CLI 与经典版的版本号在每次发版时保持一致。
+- 发布脚本同步写入 `Directory.Build.props` 的 `VersionPrefix`，并在本地发版构建时先生成自包含 Avalonia 安装负载再传给 `build.ps1 -AvaloniaZip`，确保本地与 CI 产物一致、Avalonia 版与经典版版本号一致。
 
 ### 测试
 

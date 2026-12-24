@@ -122,6 +122,7 @@ if ($hubInfo -match 'Version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"') { $version = $Ma
 Check 'version can be read' ($null -ne $version) $version
 $releaseText = Get-Content $release -Raw
 Check 'release.ps1 bumps Avalonia VersionPrefix' ($releaseText -match 'Directory\.Build\.props' -and $releaseText -match 'VersionPrefix')
+Check 'release.ps1 builds the Avalonia installer payload' ($releaseText -match 'publish-avalonia\.ps1' -and $releaseText -match 'AvaloniaZip')
 $props = Get-Content (Join-Path $root 'Directory.Build.props') -Raw
 Check 'Avalonia VersionPrefix matches HubInfo' ($null -ne $version -and $props -match ('<VersionPrefix>' + [regex]::Escape($version) + '</VersionPrefix>'))
 

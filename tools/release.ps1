@@ -215,7 +215,17 @@ if ($Version -ne $current) {
 
 $doSign = $Sign -or $env:LAUNCHER_HUB_SIGN_PFX -or $env:LAUNCHER_HUB_SIGN_PFX_BASE64 -or $env:LAUNCHER_HUB_SIGN_THUMBPRINT
 if (-not $NoBuild) {
-    $buildArgs = @{ Target = 'setup' }
+    # The installer tests expect the self-contained Avalonia payload, matching CI.
+    $payloadDir = Join-Path $root 'build\avalonia-installer-payload'
+    $payloadZip = Join-Path $root 'build\avalonia-installer.zip'
+    if (Test-Path -LiteralPath $payloadDir) { Remove-Item -LiteralPath $payloadDir -Recurse -Force }
+    Invoke-Native -Label 'publish Avalonia installer payload' -Action {
+        & (Join-Path $root 'tools\publish-avalonia.ps1') -Runtime 'win-x64' -SelfContained -DotNet 'dotnet' -Output $payloadDir | Out-Host
+    }
+    if (Test-Path -LiteralPath $payloadZip) { Remove-Item -LiteralPath $payloadZip -Force }
+    Compress-Archive -Path (Join-Path $payloadDir '*') -DestinationPath $payloadZip -CompressionLevel Optimal
+
+    $buildArgs = @{ Target = 'setup'; AvaloniaZip = $payloadZip }
     if ($doSign) {
         $buildArgs['Sign'] = $true
         if ($SignPfx) { $buildArgs['SignPfx'] = $SignPfx }
