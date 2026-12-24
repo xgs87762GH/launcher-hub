@@ -78,6 +78,7 @@ $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $desktop = [Environment]::GetFolderPath('Desktop')
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Launcher Hub Test'
 $setupArgs = @(('/APPID=' + $appId), '/DESKTOP=0', '/STARTMENU=0', '/LAUNCH=0', '/AUTOSTART=0')
+$expectAvalonia = Test-Path (Join-Path $root 'build\avalonia-installer.zip')
 
 Write-Host ("installer test: " + $setup)
 Check 'setup package exists' (Test-Path $setup) $setup
@@ -99,6 +100,10 @@ Write-Host '[1] silent install'
 $p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $target)) + $setupArgs) -Wait -PassThru
 Check 'install exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
 Check 'hub.exe installed' (Test-Path (Join-Path $target 'bin\hub.exe'))
+if ($expectAvalonia) {
+    Check 'Avalonia app installed' (Test-Path (Join-Path $target 'app\LauncherHub.exe'))
+    Check 'Avalonia CLI installed' (Test-Path (Join-Path $target 'cli\launcher-hub.exe'))
+}
 Check 'hub-cli.exe installed' (Test-Path (Join-Path $target 'bin\hub-cli.exe'))
 Check 'uninstall.exe installed' (Test-Path (Join-Path $target 'bin\uninstall.exe'))
 Check 'template app copied' (Test-Path (Join-Path $target 'apps\_template.json'))
@@ -118,7 +123,11 @@ if (Test-Path $uninstallKey) {
     $entry = Get-ItemProperty $uninstallKey
     Check 'registry version' ($entry.DisplayVersion -eq $version) $entry.DisplayVersion
     Check 'registry uninstall string' ($entry.UninstallString -like '*uninstall.exe*') $entry.UninstallString
-    Check 'registry display icon' ($entry.DisplayIcon -like '*hub.exe,0') $entry.DisplayIcon
+    if ($expectAvalonia) {
+        Check 'registry display icon points at Avalonia' ($entry.DisplayIcon -ieq ((Join-Path $target 'app\LauncherHub.exe') + ',0')) $entry.DisplayIcon
+    } else {
+        Check 'registry display icon' ($entry.DisplayIcon -like '*hub.exe,0') $entry.DisplayIcon
+    }
 }
 $runValue = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
 Check 'no autostart value' (-not ($runValue -and $runValue.PSObject.Properties.Name -contains $appId))
@@ -136,6 +145,54 @@ if ($logs.Count -gt 0) {
     $logText = Get-Content $logs[0].FullName -Raw
     Check 'log records success' ($logText -like '*RESULT ok*')
 }
+
+# ---------------------------------------------------------------- default shortcuts
+Write-Host ''
+Write-Host '[1b] default shortcuts and autostart target'
+$shortcutTarget = Join-Path $work 'shortcut'
+$classicDesk = Join-Path $desktop ('Launcher Hub Test (' + [char]0x7ECF + [char]0x5178 + [char]0x7248 + ').lnk')
+$shortcutArgs = @(('/APPID=' + $appId), '/DESKTOP=1', '/STARTMENU=1', '/LAUNCH=0', '/AUTOSTART=1')
+$p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $shortcutTarget)) + $shortcutArgs) -Wait -PassThru
+Check 'shortcut install exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+$deskLink = Join-Path $desktop 'Launcher Hub Test.lnk'
+Check 'desktop shortcut created' (Test-Path $deskLink)
+if (Test-Path $deskLink) {
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($deskLink)
+    if ($expectAvalonia) {
+        Check 'desktop shortcut points at Avalonia' ($link.TargetPath -ieq (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $link.TargetPath
+        Check 'classic desktop shortcut kept' (Test-Path $classicDesk)
+        if (Test-Path $classicDesk) {
+            $classic = $shell.CreateShortcut($classicDesk)
+            Check 'classic shortcut points at hub.exe' ($classic.TargetPath -ieq (Join-Path $shortcutTarget 'bin\hub.exe')) $classic.TargetPath
+        }
+    } else {
+        Check 'desktop shortcut points at classic hub' ($link.TargetPath -ieq (Join-Path $shortcutTarget 'bin\hub.exe')) $link.TargetPath
+    }
+    $menuLink = Join-Path $menu 'Launcher Hub Test.lnk'
+    Check 'start menu shortcut created' (Test-Path $menuLink)
+    if (Test-Path $menuLink) {
+        $start = $shell.CreateShortcut($menuLink)
+        if ($expectAvalonia) {
+            Check 'start menu shortcut points at Avalonia' ($start.TargetPath -ieq (Join-Path $shortcutTarget 'app\LauncherHub.exe')) $start.TargetPath
+        } else {
+            Check 'start menu shortcut points at classic hub' ($start.TargetPath -ieq (Join-Path $shortcutTarget 'bin\hub.exe')) $start.TargetPath
+        }
+    }
+}
+$runNow = Get-ItemProperty $runKey -ErrorAction SilentlyContinue
+$runCmd = if ($runNow -and ($runNow.PSObject.Properties.Name -contains $appId)) { [string]$runNow.$appId } else { '' }
+if ($expectAvalonia) {
+    Check 'autostart points at Avalonia' ($runCmd -like ('*' + (Join-Path $shortcutTarget 'app\LauncherHub.exe') + '*')) $runCmd
+} else {
+    Check 'autostart points at classic hub' ($runCmd -like ('*' + (Join-Path $shortcutTarget 'bin\hub.exe') + '*')) $runCmd
+}
+$p = Start-Process -FilePath (Join-Path $shortcutTarget 'bin\uninstall.exe') -ArgumentList @('/S', '/PURGE') -Wait -PassThru
+if ($p.ExitCode -ne 0) { Dump-Logs $shortcutTarget }
+Check 'shortcut uninstall exit 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
+Check 'shortcuts removed on uninstall' ((-not (Test-Path $deskLink)) -and (-not (Test-Path $classicDesk)) -and (-not (Test-Path $menu)))
+Check 'shortcut uninstall purges target' (Wait-Deleted $shortcutTarget)
+if (Test-Path $shortcutTarget) { Remove-Item $shortcutTarget -Recurse -Force -ErrorAction SilentlyContinue }
 
 # ---------------------------------------------------------------- non-empty guard
 Write-Host ''
@@ -159,11 +216,22 @@ Write-Host '[3] upgrade keeps data'
 New-Item -ItemType Directory (Join-Path $target 'state') -Force | Out-Null
 Set-Content (Join-Path $target 'apps\probe.json') '{"id":"probe"}' -Encoding utf8
 Set-Content (Join-Path $target 'state\settings.json') '{"appearance":{}}' -Encoding utf8
+$staleBackup = Join-Path $target 'app.bak-test'
+New-Item -ItemType Directory $staleBackup -Force | Out-Null
+Set-Content (Join-Path $staleBackup 'old.txt') 'old'
+$staleApp = Join-Path $target 'app\stale-old.txt'
+New-Item -ItemType Directory (Join-Path $target 'app') -Force | Out-Null
+Set-Content $staleApp 'stale'
 $p = Start-Process -FilePath $setup -ArgumentList (@('/S', ('/D=' + $target)) + $setupArgs) -Wait -PassThru
 Check 'upgrade exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
 Check 'upgrade keeps app file' (Test-Path (Join-Path $target 'apps\probe.json'))
 Check 'upgrade keeps settings' (Test-Path (Join-Path $target 'state\settings.json'))
 Check 'upgrade keeps hub.exe' (Test-Path (Join-Path $target 'bin\hub.exe'))
+Check 'upgrade cleans old update backup' (-not (Test-Path $staleBackup))
+Check 'upgrade removes stale Avalonia files' (-not (Test-Path $staleApp))
+if ($expectAvalonia) {
+    Check 'upgrade installs Avalonia app' (Test-Path (Join-Path $target 'app\LauncherHub.exe'))
+}
 
 # ---------------------------------------------------------------- autostart on upgrade
 Write-Host ''
@@ -193,6 +261,10 @@ $p = Start-Process -FilePath (Join-Path $target 'bin\uninstall.exe') -ArgumentLi
 if ($p.ExitCode -ne 0) { Dump-Logs $target }
 Check 'uninstall exit code 0' ($p.ExitCode -eq 0) ([string]$p.ExitCode)
 Check 'program files removed' (Wait-Deleted (Join-Path $target 'bin'))
+if ($expectAvalonia) {
+    Check 'Avalonia app removed on uninstall' (-not (Test-Path (Join-Path $target 'app')))
+    Check 'Avalonia CLI removed on uninstall' (-not (Test-Path (Join-Path $target 'cli')))
+}
 Check 'uninstaller removed itself' (-not (Test-Path (Join-Path $target 'bin\uninstall.exe')))
 Check 'data kept' (Test-Path (Join-Path $target 'apps\probe.json'))
 Check 'settings kept' (Test-Path (Join-Path $target 'state\settings.json'))
@@ -213,6 +285,7 @@ Check 'purge removes everything' (Wait-Deleted $target 8)
 # ---------------------------------------------------------------- cleanup
 if (Test-Path $work) { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
 if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force -ErrorAction SilentlyContinue }
+if (Test-Path $classicDesk) { Remove-Item $classicDesk -Force -ErrorAction SilentlyContinue }
 
 Write-Host ''
 Write-Host ("result: " + $passed + " passed, " + $failed + " failed")

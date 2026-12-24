@@ -2,7 +2,7 @@
 
 Launcher Hub 是一个通用、轻量的启动器控制台。它用一份 JSON 清单描述本机的服务、脚本和桌面程序，在一个窗口里查看真实状态、启停项目、跟踪日志，并按时间段、进程、空闲状态或手动场景自动切换。
 
-Windows 正式版使用 .NET Framework 4.8 + WinForms；同时仓库内正在开发基于 Avalonia 的跨平台版（Windows / Linux / macOS），两套界面共享同一套清单、探针、进程执行与自动化核心逻辑。跨平台版的构建方式和当前功能边界见 [跨平台 Avalonia 版](docs/CROSS-PLATFORM.md)。
+Windows 安装包默认安装基于 Avalonia 的跨平台界面（自包含 .NET 10 运行时，无需另装运行时），同时保留 .NET Framework 4.8 + WinForms 经典版作为回退；两套界面使用相同的清单格式与核心语义。跨平台版的构建方式和当前功能边界见 [跨平台 Avalonia 版](docs/CROSS-PLATFORM.md)。
 
 它不重写项目脚本，也不绑定语言、框架或目录结构。任何能通过命令行启动的东西，只要说明「怎么启动、怎么停止、怎么判断状态」，就可以接进来。
 
@@ -37,9 +37,9 @@ Windows 正式版使用 .NET Framework 4.8 + WinForms；同时仓库内正在开
 
 从 [Releases](https://github.com/xgs87762GH/launcher-hub/releases) 下载：
 
-- `launcher-hub-<版本>-setup.exe`：安装到当前用户目录，带卸载项、快捷方式和可选开机自启；
-- `launcher-hub-<版本>-portable.zip`：解压即用，启动 `bin\hub.exe`；
-- `launcher-hub-<版本>-avalonia-<RID>.zip`：跨平台 Avalonia 预览版（需要 .NET 10 运行时）。
+- `launcher-hub-<版本>-setup.exe`：安装到当前用户目录，默认启动 Avalonia 界面（内嵌自包含运行时），带卸载项、快捷方式和可选开机自启；开始菜单保留经典版入口；
+- `launcher-hub-<版本>-portable.zip`：解压即用，启动 `bin\hub.exe`（经典版）；
+- `launcher-hub-<版本>-avalonia-<RID>.zip`：跨平台 Avalonia 发布包（需要 .NET 10 运行时）。
 
 安装和静默参数见 [安装与卸载](docs/INSTALL.md)。
 
@@ -54,9 +54,9 @@ cd launcher-hub
 .\bin\hub.exe
 ```
 
-`build.ps1` 生成 `bin\hub.exe` 和 `bin\hub-cli.exe`；`.\build.ps1 -Target setup` 还会生成安装器。`csc` 不在默认位置时，用 `-Csc <路径>` 指定。
+`build.ps1` 生成 `bin\hub.exe` 和 `bin\hub-cli.exe`；`.\build.ps1 -Target setup` 还会生成安装器。需要通过安装器默认安装 Avalonia 版时，先用 `tools\publish-avalonia.ps1 -Runtime win-x64 -SelfContained` 生成发布目录并压缩为 `build\avalonia-installer.zip`，再执行 `.\build.ps1 -Target setup -AvaloniaZip build\avalonia-installer.zip`。`csc` 不在默认位置时，用 `-Csc <路径>` 指定。
 
-### 跨平台 Avalonia 版（预览）
+### 跨平台 Avalonia 版（默认安装界面）
 
 需要 .NET 10 SDK：
 

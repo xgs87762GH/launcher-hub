@@ -12,7 +12,7 @@ Launcher Hub 正在从 Windows 专用的 .NET Framework 4.8 WinForms 界面，�
 - 跨平台命令行：`src\LauncherHub.Cli`。
 - 回归测试：`tests\LauncherHub.Core.Tests`、`tests\LauncherHub.App.Tests`。
 
-这是增量迁移：旧版 `src\Core`、`src\App`、`src\Cli`、`src\Setup` 不受影响，Windows 安装包仍由 `build.ps1` 与现有发布流水线生成。
+这是增量迁移：旧版 `src\Core`、`src\App`、`src\Cli` 保留为经典版回退。Windows 安装包由现有发布流水线同时内嵌经典 payload 与自包含 Avalonia payload，默认启动 Avalonia 界面，并在开始菜单保留经典版入口。
 
 ## 已实现的能力
 
@@ -31,7 +31,7 @@ Launcher Hub 正在从 Windows 专用的 .NET Framework 4.8 WinForms 界面，�
 | 启动参数 | `--autostart`、`--delay <秒>`、`--no-update`、`--page <页面>` |
 | CLI | `version`、`list`、`validate`、`status`、`start`、`stop`、`restart`、`automation ...`、`update check|status` |
 
-当前版本尚未提供：独立后台守护进程（自动化引擎目前运行在界面应用内）、跨平台安装包（Windows 安装器/macOS 应用包/Linux 包）、应用扫描/注册/脚手架、脚本规范检查（lint）、依赖编排的完整图形化编辑。
+当前版本尚未提供：独立后台守护进程（自动化引擎目前运行在界面应用内）、macOS 应用包与 Linux 安装包（Windows 安装器已内嵌自包含 Avalonia）、应用扫描/注册/脚手架、脚本规范检查（lint）、依赖编排的完整图形化编辑。
 
 ## 环境要求
 
@@ -101,6 +101,6 @@ dotnet run --project src\LauncherHub.Cli\LauncherHub.Cli.csproj -c Release --no-
 
 ## 迁移边界与后续方向
 
-- 旧版 Windows 界面与安装器仍是当前正式交付路径；Avalonia 版在功能对齐前不会替换它们。
+- Windows 安装器现在默认安装并启动 Avalonia 界面，同时保留经典版 `bin\hub.exe` 与 `(经典版)` 快捷方式作为回退；部分经典版工具链功能（扫描/注册/脚手架/lint 等）尚未迁移到 Avalonia 界面，仍可通过经典版使用。
 - 独立守护进程、跨平台打包（Windows 安装器/macOS 应用包/Linux 包）、完整 lint 与注册推断将在后续迭代中补齐。
 - 任何跨平台代码都应保持 `Core` 不引用界面库或 `System.Windows.Forms` 等 Windows 专用 API；平台差异放在 `LauncherHub.Platform.Desktop`。

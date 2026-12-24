@@ -23,7 +23,12 @@ param(
     [string]$SignThumbprint,
     [string]$SignTimestampUrl,
     [switch]$NoTimestamp,
-    [switch]$AllowUnsigned
+    [switch]$AllowUnsigned,
+
+    # Optional Avalonia payload zip containing app\ and cli\. When supplied it is
+    # embedded as avalonia.zip and installed as the default UI beside the classic
+    # bin\hub.exe fallback.
+    [string]$AvaloniaZip = ''
 )
 
 $doSetup = $Target -eq 'setup'
@@ -227,8 +232,15 @@ if ($doSetup) {
     $dist = Join-Path $root 'dist'
     if (-not (Test-Path $dist)) { New-Item -ItemType Directory -Path $dist | Out-Null }
     $setupExe = Join-Path $dist ("launcher-hub-$version-setup.exe")
+    $setupArgs = @('/main:LauncherHub.Setup.SetupProgram', ('/resource:' + $zip + ',payload.zip'))
+    if ($AvaloniaZip) {
+        $avaloniaPath = if ([IO.Path]::IsPathRooted($AvaloniaZip)) { $AvaloniaZip } else { Join-Path $root $AvaloniaZip }
+        if (-not (Test-Path -LiteralPath $avaloniaPath)) { throw ('Avalonia payload not found: ' + $avaloniaPath) }
+        $setupArgs += ('/resource:' + (Resolve-Path -LiteralPath $avaloniaPath).Path + ',avalonia.zip')
+        Write-Host ('avalonia payload: ' + $avaloniaPath)
+    }
     Invoke-Csc -OutFile $setupExe -TargetKind 'winexe' -Sources $setupSources -ExtraRefs $setupRefs `
-        -IconPath $iconSrc -ExtraArgs @('/main:LauncherHub.Setup.SetupProgram', ('/resource:' + $zip + ',payload.zip'))
+        -IconPath $iconSrc -ExtraArgs $setupArgs
 
     Invoke-SignArtifacts @($setupExe)
 

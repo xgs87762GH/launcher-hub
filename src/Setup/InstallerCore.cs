@@ -461,7 +461,7 @@ namespace LauncherHub.Setup
     /// </summary>
     internal sealed class InstallerEngine
     {
-        private static readonly string[] PayloadProgramDirs = { "bin", "docs", "schema", "src", "tests", "tools", "assets" };
+        private static readonly string[] PayloadProgramDirs = { "app", "cli", "bin", "docs", "schema", "src", "tests", "tools", "assets" };
         private static readonly string[] PayloadProgramFiles = { "build.ps1", "README.md", "hub-cli.cmd", ".gitignore" };
 
         private readonly SetupOptions _options;
@@ -542,8 +542,15 @@ namespace LauncherHub.Setup
                 step++;
 
                 Report(step, total, "写入程序文件", string.Empty);
-                if (upgrade) RemoveProgramFiles(target);
+                RemoveProgramFiles(target);
+                DeleteStaleUpdateDirs(target);
                 var files = ExtractPayload(target);
+                if (HasAvaloniaPayload())
+                {
+                    var avaloniaFiles = ExtractResource(target, "avalonia.zip", "Avalonia");
+                    files += avaloniaFiles;
+                    _log.Write("解包 Avalonia 界面 " + avaloniaFiles + " 个文件");
+                }
                 _log.Write("解包 " + files + " 个文件到 " + target);
                 step++;
 
@@ -620,6 +627,7 @@ namespace LauncherHub.Setup
                 step++;
 
                 Report(step, total, "删除程序文件", string.Empty);
+                DeleteStaleUpdateDirs(target);
                 var removed = RemoveProgramFiles(target, Assembly.GetEntryAssembly() != null
                     ? Assembly.GetEntryAssembly().Location : null);
                 _log.Write("删除 " + removed + " 个程序文件。");
@@ -669,12 +677,29 @@ namespace LauncherHub.Setup
 
         // ---------------------------------------------------------------- files
 
+        private static bool HasAvaloniaPayload()
+        {
+            using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("avalonia.zip"))
+                return resource != null;
+        }
+
+        private static string PrimaryExecutable(string target)
+        {
+            var avalonia = Path.Combine(target, "app", "LauncherHub.exe");
+            return File.Exists(avalonia) ? avalonia : Path.Combine(target, "bin", "hub.exe");
+        }
+
         private static int ExtractPayload(string target)
         {
+            return ExtractResource(target, "payload.zip", "payload");
+        }
+
+        private static int ExtractResource(string target, string resourceName, string label)
+        {
             var assembly = Assembly.GetExecutingAssembly();
-            using (var resource = assembly.GetManifestResourceStream("payload.zip"))
+            using (var resource = assembly.GetManifestResourceStream(resourceName))
             {
-                if (resource == null) throw new SetupException(3, "安装包缺少 payload 资源。");
+                if (resource == null) throw new SetupException(3, "安装包缺少 " + label + " 资源。");
                 using (var archive = new ZipArchive(resource, ZipArchiveMode.Read))
                 {
                     int count = 0;
@@ -708,6 +733,30 @@ namespace LauncherHub.Setup
                     return count;
                 }
             }
+        }
+
+        private void DeleteStaleUpdateDirs(string target)
+        {
+            var removed = 0;
+            foreach (var pattern in new[] { "app.bak-*", "cli.bak-*", ".launcher-hub-update-backup-*", ".launcher-hub-update" })
+            {
+                string[] dirs;
+                try { dirs = Directory.GetDirectories(target, pattern); }
+                catch { continue; }
+                foreach (var dir in dirs)
+                {
+                    try
+                    {
+                        Directory.Delete(dir, true);
+                        removed++;
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.Write("无法清理旧备份 " + dir + ": " + ex.Message);
+                    }
+                }
+            }
+            if (removed > 0) _log.Write("已清理 " + removed + " 个旧的更新备份。");
         }
 
         private static int RemoveProgramFiles(string target, string keepFile = null)
@@ -865,7 +914,7 @@ namespace LauncherHub.Setup
         private int StopRunningInstances(string target)
         {
             var victims = new List<Process>();
-            foreach (var name in new[] { "hub", "hub-cli" })
+            foreach (var name in new[] { "hub", "hub-cli", "LauncherHub", "launcher-hub", "LauncherHub.Cli" })
             {
                 Process[] all;
                 try { all = Process.GetProcessesByName(name); }
@@ -924,11 +973,11 @@ namespace LauncherHub.Setup
         {
             try
             {
-                var exe = Path.Combine(target, "bin", "hub.exe");
+                var exe = PrimaryExecutable(target);
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = exe,
-                    WorkingDirectory = Path.Combine(target, "bin"),
+                    WorkingDirectory = Path.GetDirectoryName(exe),
                     UseShellExecute = true
                 });
                 _log.Write("已启动 " + exe);
@@ -975,7 +1024,7 @@ namespace LauncherHub.Setup
                     key.SetValue("DisplayVersion", HubInfo.Version);
                     key.SetValue("Publisher", "Launcher Hub");
                     key.SetValue("InstallLocation", target);
-                    key.SetValue("DisplayIcon", Path.Combine(target, "bin", "hub.exe") + ",0");
+                    key.SetValue("DisplayIcon", PrimaryExecutable(target) + ",0");
                     key.SetValue("UninstallString", "\"" + Path.Combine(target, "bin", "uninstall.exe") + "\"");
                     key.SetValue("QuietUninstallString", "\"" + Path.Combine(target, "bin", "uninstall.exe") + "\" /S");
                     key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
@@ -1042,9 +1091,9 @@ namespace LauncherHub.Setup
 
         private void ApplyAutostart(string target, bool enabled)
         {
-            if (_options.IsTestApp)
+            if (_options.IsTestApp || HasAvaloniaPayload())
             {
-                if (enabled) WriteRunValue(_options.AppId, Path.Combine(target, "bin", "hub.exe"), 5);
+                if (enabled) WriteRunValue(_options.AppId, PrimaryExecutable(target), 5);
                 else DeleteRunValue(_options.AppId);
                 return;
             }
@@ -1130,10 +1179,18 @@ namespace LauncherHub.Setup
 
         private void CreateDesktopShortcut(string target)
         {
+            var primary = PrimaryExecutable(target);
             var link = DesktopShortcutPath(_options.DisplayName);
-            Shortcut.Create(link, Path.Combine(target, "bin", "hub.exe"), string.Empty,
-                Path.Combine(target, "bin"), Path.Combine(target, "bin", "hub.exe") + ",0",
+            Shortcut.Create(link, primary, string.Empty,
+                Path.GetDirectoryName(primary), primary + ",0",
                 _options.DisplayName + " · 本地服务启动台");
+            if (HasAvaloniaPayload())
+            {
+                var classic = DesktopShortcutPath(_options.DisplayName + " (经典版)");
+                var classicExe = Path.Combine(target, "bin", "hub.exe");
+                Shortcut.Create(classic, classicExe, string.Empty, Path.Combine(target, "bin"),
+                    classicExe + ",0", _options.DisplayName + " 经典版");
+            }
             _log.Write("桌面快捷方式: " + link);
         }
 
@@ -1141,15 +1198,33 @@ namespace LauncherHub.Setup
         {
             var folder = StartMenuFolder(_options.DisplayName);
             Directory.CreateDirectory(folder);
+            var primary = PrimaryExecutable(target);
             Shortcut.Create(Path.Combine(folder, _options.DisplayName + ".lnk"),
-                Path.Combine(target, "bin", "hub.exe"), string.Empty, Path.Combine(target, "bin"),
-                Path.Combine(target, "bin", "hub.exe") + ",0", _options.DisplayName + " · 本地服务启动台");
-            Shortcut.Create(Path.Combine(folder, _options.DisplayName + " 命令行.lnk"),
-                "cmd.exe", "/k \"" + Path.Combine(target, "hub-cli.cmd") + "\"", target,
-                Path.Combine(target, "bin", "hub-cli.exe") + ",0", "Launcher Hub 命令行");
+                primary, string.Empty, Path.GetDirectoryName(primary),
+                primary + ",0", _options.DisplayName + " · 本地服务启动台");
+            if (HasAvaloniaPayload())
+            {
+                var classicExe = Path.Combine(target, "bin", "hub.exe");
+                Shortcut.Create(Path.Combine(folder, _options.DisplayName + " (经典版).lnk"),
+                    classicExe, string.Empty, Path.Combine(target, "bin"),
+                    classicExe + ",0", _options.DisplayName + " 经典版");
+            }
+            var avaloniaCli = Path.Combine(target, "cli", "launcher-hub.exe");
+            if (File.Exists(avaloniaCli))
+            {
+                Shortcut.Create(Path.Combine(folder, _options.DisplayName + " 命令行.lnk"),
+                    "cmd.exe", "/k \"\"" + avaloniaCli + "\" --help\"", Path.GetDirectoryName(avaloniaCli),
+                    avaloniaCli + ",0", "Launcher Hub 命令行");
+            }
+            else
+            {
+                Shortcut.Create(Path.Combine(folder, _options.DisplayName + " 命令行.lnk"),
+                    "cmd.exe", "/k \"" + Path.Combine(target, "hub-cli.cmd") + "\"", target,
+                    Path.Combine(target, "bin", "hub-cli.exe") + ",0", "Launcher Hub 命令行");
+            }
             Shortcut.Create(Path.Combine(folder, "卸载 " + _options.DisplayName + ".lnk"),
                 Path.Combine(target, "bin", "uninstall.exe"), string.Empty, Path.Combine(target, "bin"),
-                Path.Combine(target, "bin", "hub.exe") + ",0", "卸载 " + _options.DisplayName);
+                primary + ",0", "卸载 " + _options.DisplayName);
             _log.Write("开始菜单: " + folder);
         }
 
@@ -1159,6 +1234,8 @@ namespace LauncherHub.Setup
             {
                 var desktop = DesktopShortcutPath(displayName);
                 if (File.Exists(desktop)) File.Delete(desktop);
+                var classic = DesktopShortcutPath(displayName + " (经典版)");
+                if (File.Exists(classic)) File.Delete(classic);
             }
             catch (Exception ex)
             {

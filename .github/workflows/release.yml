@@ -115,17 +115,30 @@ jobs:
               Write-Host ("{0}  {1:N2} MB" -f (Split-Path -Leaf $zip), ((Get-Item $zip).Length / 1MB))
           }
 
+      - name: Build Avalonia installer payload
+        id: avalonia-installer
+        shell: pwsh
+        run: |
+          $payloadDir = Join-Path 'build' 'avalonia-installer-payload'
+          if (Test-Path $payloadDir) { Remove-Item $payloadDir -Recurse -Force }
+          & .\tools\publish-avalonia.ps1 -Runtime win-x64 -SelfContained -DotNet dotnet -Output $payloadDir
+          if ($LASTEXITCODE -ne 0) { throw 'Avalonia installer payload failed' }
+          $zip = Join-Path 'build' 'avalonia-installer.zip'
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path (Join-Path $payloadDir '*') -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host ("avalonia-installer.zip  {0:N2} MB" -f ((Get-Item $zip).Length / 1MB))
+
       - name: Build installer
         id: build
         run: |
           $sign = [bool]$env:LAUNCHER_HUB_SIGN_PFX_BASE64 -or [bool]$env:LAUNCHER_HUB_SIGN_THUMBPRINT
           if ($sign) {
               Write-Host 'signing certificate configured; the installer and its payload will be signed'
-              .\build.ps1 -Target setup -Sign
+              .\build.ps1 -Target setup -AvaloniaZip build\avalonia-installer.zip -Sign
           }
           else {
               Write-Warning 'no signing certificate configured; this build is unsigned'
-              .\build.ps1 -Target setup
+              .\build.ps1 -Target setup -AvaloniaZip build\avalonia-installer.zip
           }
           "signing=$($sign.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
