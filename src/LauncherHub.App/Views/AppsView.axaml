@@ -14,6 +14,7 @@
                 IsEnabled="{Binding !IsBusy}" />
         <Button Classes="secondary" Content="全部停止" Command="{Binding StopAllCommand}"
                 IsEnabled="{Binding !IsBusy}" />
+        <Button Classes="secondary" Content="导入" Click="OnImportClick" />
         <Button Classes="secondary" Content="刷新" Command="{Binding ReloadCommand}" />
         <Button Classes="secondary" Content="打开应用目录" Command="{Binding OpenAppsDirectoryCommand}" />
       </StackPanel>

@@ -5,6 +5,7 @@
     <AssemblyName>LauncherHub.Platform.Desktop</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\LauncherHub.Core\LauncherHub.Core.csproj" />
     <ProjectReference Include="..\LauncherHub.Platform\LauncherHub.Platform.csproj" />
     <InternalsVisibleTo Include="LauncherHub.App.Tests" />
   </ItemGroup>

@@ -16,6 +16,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
     private readonly SettingsViewModel _settings;
     private readonly AutomationRuntime _automationRuntime;
+    private readonly AppsViewModel _apps;
+    private readonly RegistrationCoordinator? _registration;
     private CancellationTokenSource? _updateLoop;
     private bool _shutdown;
     private string _autoStartText;
@@ -26,10 +28,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         AppsViewModel apps,
         AutomationViewModel automation,
         SettingsViewModel settings,
-        AutomationRuntime automationRuntime)
+        AutomationRuntime automationRuntime,
+        RegistrationCoordinator? registration = null)
     {
         _settings = settings;
         _automationRuntime = automationRuntime;
+        _apps = apps;
+        _registration = registration;
         NavItems = new List<NavItem>
         {
             new("仪表盘", dashboard, StreamGeometry.Parse("M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z")),
@@ -53,6 +58,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<NavItem> NavItems { get; }
 
     public SettingsViewModel Settings => _settings;
+
+    public AppsViewModel AppsPage => _apps;
+
+    public RegistrationCoordinator? Registration => _registration;
 
     public bool HasUpdate => _settings.HasUpdate;
 

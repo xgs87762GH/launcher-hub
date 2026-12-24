@@ -10,6 +10,7 @@ using LauncherHub.Core.Automation;
 using LauncherHub.Core.Manifests;
 using LauncherHub.Core.Probing;
 using LauncherHub.Core.Processes;
+using LauncherHub.Core.Registration;
 using LauncherHub.Core.Updates;
 using LauncherHub.Platform.Desktop;
 
@@ -41,6 +42,7 @@ internal static class Program
                 "start" => await RunAsync(rest, "start").ConfigureAwait(false),
                 "stop" => await StopAsync(rest).ConfigureAwait(false),
                 "restart" => await RunAsync(rest, "restart").ConfigureAwait(false),
+                "register" or "import" => RegisterApps(rest),
                 "automation" => await AutomationAsync(rest).ConfigureAwait(false),
                 "rules" => await RulesAsync(rest).ConfigureAwait(false),
                 "scenes" => await ScenesAsync(rest).ConfigureAwait(false),
@@ -83,6 +85,7 @@ internal static class Program
         Console.WriteLine("  start <id>                 启动应用");
         Console.WriteLine("  stop <id>                  停止应用并验证");
         Console.WriteLine("  restart <id>               重启应用");
+        Console.WriteLine("  register <path>...         从脚本/快捷方式/文件夹/清单导入应用（--dry-run 只预览，--overwrite 覆盖）");
         Console.WriteLine("  automation status          显示自动化状态");
         Console.WriteLine("  automation list            列出规则与场景");
         Console.WriteLine("  automation enable|disable  启用或停用自动化");
@@ -99,6 +102,32 @@ internal static class Program
     }
 
     private static ManifestRepository Catalog() => new(new DesktopAppPaths().AppsDirectory);
+
+    private static int RegisterApps(string[] args)
+    {
+        bool dryRun = args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase);
+        bool overwrite = args.Contains("--overwrite", StringComparer.OrdinalIgnoreCase);
+        List<string> paths = args.Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToList();
+        if (paths.Count == 0)
+        {
+            Console.Error.WriteLine("用法: launcher-hub register <路径>... [--dry-run] [--overwrite]");
+            return 2;
+        }
+        DesktopAppPaths pathsInfo = new();
+        if (!dryRun) pathsInfo.EnsureDirectory(pathsInfo.AppsDirectory);
+        ManifestRepository repository = new(pathsInfo.AppsDirectory);
+        List<RegisterResult> results = Registrar.RegisterMany(paths, pathsInfo.AppsDirectory, repository.Load(),
+            new RegisterOptions { DryRun = dryRun, Overwrite = overwrite }, new DesktopShortcutReader());
+        foreach (RegisterResult result in results)
+        {
+            string status = result.Registered ? "OK" : result.Skipped ? "SKIP" : "FAIL";
+            string id = string.IsNullOrWhiteSpace(result.Id) ? "-" : result.Id;
+            Console.WriteLine(status + "  " + result.Name + " [" + id + "]  " + result.Reason);
+            foreach (string note in result.Notes.Where(note => !string.IsNullOrWhiteSpace(note)).Distinct())
+                Console.WriteLine("      " + note);
+        }
+        return results.Any(result => result.Fatal) ? 1 : 0;
+    }
 
     private static int ValidateApps()
     {

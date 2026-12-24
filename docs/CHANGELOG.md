@@ -4,6 +4,18 @@
 
 本文件按版本汇总面向使用者和脚本作者的变化。0.13.0 起的版本与 GitHub Release 标签对应；更早的版本来自提交记录和当时的发布说明。发布产物（setup、portable、SHA-256）见 [Releases](https://github.com/xgs87762GH/launcher-hub/releases)。
 
+## 0.21.0（2026-12-24）
+
+### 新增
+
+- Avalonia 版主窗口恢复全局拖拽导入：支持文件夹、`.lnk`、`.cmd` / `.bat` / `.ps1`、`.exe` 与 `.json`；识别结果先在预览确认窗口核对，可勾选要导入项并选择是否覆盖同名应用，确认后才写入清单。
+- `Registrar`、`ShortcutScanner` 与注册推断逻辑迁入 `LauncherHub.Core`，经典版与 Avalonia 版共用同一套规则；Avalonia 应用页新增「导入」按钮，CLI 新增 `register` / `import <路径>... [--dry-run] [--overwrite]`。
+- 补充全局界面异常日志与托盘、规则/场景对话框、拖拽导入等异步操作的异常防护，避免异常导致应用无提示退出。
+
+### 测试
+
+- Core 88 项、App 22 项；经典版全量回归（selftest 107、smoke 206、dashboard 23、ui 22、log 14、editor 47、update 24、installer 68、release 38）通过。
+
 ## 0.20.1（2026-12-24）
 
 ### 修复

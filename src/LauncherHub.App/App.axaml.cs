@@ -27,6 +27,11 @@ public partial class App : Application, IDisposable
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                AppLog.Error("UI 未处理异常", e.Exception);
+                e.Handled = true;
+            };
             try
             {
                 MainWindowViewModel viewModel = AppComposition.CreateMainViewModel();
@@ -43,7 +48,14 @@ public partial class App : Application, IDisposable
                     AppLog.Info("桌面会话结束");
                     Dispose();
                 };
-                InstallTray(desktop, window, viewModel);
+                try
+                {
+                    InstallTray(desktop, window, viewModel);
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Warn("托盘初始化失败: " + ex.Message);
+                }
                 viewModel.Settings.UpdateRestartRequested += () =>
                 {
                     Avalonia.Threading.Dispatcher.UIThread.Post(() =>

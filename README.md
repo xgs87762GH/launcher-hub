@@ -66,7 +66,7 @@ dotnet build LauncherHub.slnx -c Release --no-restore
 dotnet run --project src\LauncherHub.App\LauncherHub.App.csproj -c Release --no-restore
 ```
 
-跨平台版与 Windows 版使用相同的 `apps\` 清单格式，数据目录可通过 `LAUNCHERHUB_HOME`、`LAUNCHERHUB_APPS`、`LAUNCHERHUB_STATE` 指定。发布脚本 `tools\publish-avalonia.ps1` 可生成 Windows、Linux、macOS 产物，详见 [跨平台 Avalonia 版](docs/CROSS-PLATFORM.md)。
+跨平台版与 Windows 版使用相同的 `apps\` 清单格式，数据目录可通过 `LAUNCHERHUB_HOME`、`LAUNCHERHUB_APPS`、`LAUNCHERHUB_STATE` 指定。应用页支持把文件夹、快捷方式、脚本或清单拖入窗口，先预览识别结果再确认写入；也可以用应用页「导入」按钮或 CLI 的 `register` / `import` 命令。发布脚本 `tools\publish-avalonia.ps1` 可生成 Windows、Linux、macOS 产物，详见 [跨平台 Avalonia 版](docs/CROSS-PLATFORM.md)。
 
 ### 接入第一个项目
 

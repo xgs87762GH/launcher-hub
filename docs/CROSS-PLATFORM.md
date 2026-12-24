@@ -29,9 +29,11 @@ Launcher Hub 正在从 Windows 专用的 .NET Framework 4.8 WinForms 界面，�
 | 一键自更新 | 设置页「立即更新并重启」：按当前平台下载发布包，校验 `SHA256SUMS.txt` / 文件摘要与 SHA-256，安全解压后替换 `app/` 与 `cli/`；失败回滚 |
 | 应用运行日志 | `<data>\logs\launcher.log`，UTF-8、1MB 轮转；记录启动/退出、未处理异常、操作与保存失败，设置页可打开日志目录 |
 | 启动参数 | `--autostart`、`--delay <秒>`、`--no-update`、`--page <页面>` |
-| CLI | `version`、`list`、`validate`、`status`、`start`、`stop`、`restart`、`automation ...`、`update check|status` |
+| 拖拽/文件导入 | 主窗口支持把文件夹、`.lnk`、脚本、`.exe`、`.json` 拖入；`LauncherHub.Core.Registration` 推断清单，先弹出预览确认（可勾选/覆盖）再写入；应用页「导入」按钮提供文件选择；CLI `register` / `import` 支持 `--dry-run`、`--overwrite` |
+| 异常防护 | 界面线程未处理异常、启动/托盘/对话框异步操作失败写入 `<data>\logs\launcher.log`，避免静默退出 |
+| CLI | `version`、`list`、`validate`、`status`、`start`、`stop`、`restart`、`register`、`automation ...`、`update check|status` |
 
-当前版本尚未提供：独立后台守护进程（自动化引擎目前运行在界面应用内）、macOS 应用包与 Linux 安装包（Windows 安装器已内嵌自包含 Avalonia）、应用扫描/注册/脚手架、脚本规范检查（lint）、依赖编排的完整图形化编辑。
+当前版本尚未提供：独立后台守护进程（自动化引擎目前运行在界面应用内）、macOS 应用包与 Linux 安装包（Windows 安装器已内嵌自包含 Avalonia）、自动桌面/目录扫描与脚手架、脚本规范检查（lint）、依赖编排的完整图形化编辑。
 
 ## 环境要求
 
@@ -101,6 +103,6 @@ dotnet run --project src\LauncherHub.Cli\LauncherHub.Cli.csproj -c Release --no-
 
 ## 迁移边界与后续方向
 
-- Windows 安装器现在默认安装并启动 Avalonia 界面，同时保留经典版 `bin\hub.exe` 与 `(经典版)` 快捷方式作为回退；部分经典版工具链功能（扫描/注册/脚手架/lint 等）尚未迁移到 Avalonia 界面，仍可通过经典版使用。
-- 独立守护进程、跨平台打包（Windows 安装器/macOS 应用包/Linux 包）、完整 lint 与注册推断将在后续迭代中补齐。
+- Windows 安装器现在默认安装并启动 Avalonia 界面，同时保留经典版 `bin\hub.exe` 与 `(经典版)` 快捷方式作为回退；注册/拖拽导入已迁入 `LauncherHub.Core`，自动扫描/脚手架/lint 等部分经典版工具链功能尚未迁移到 Avalonia 界面，仍可通过经典版使用。
+- 独立守护进程、跨平台打包（Windows 安装器/macOS 应用包/Linux 包）、完整 lint 与自动扫描将在后续迭代中补齐。
 - 任何跨平台代码都应保持 `Core` 不引用界面库或 `System.Windows.Forms` 等 Windows 专用 API；平台差异放在 `LauncherHub.Platform.Desktop`。

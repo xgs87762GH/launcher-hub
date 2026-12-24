@@ -46,7 +46,8 @@ public static class AppComposition
             AppLog.Warn("清理旧更新临时文件失败: " + ex.Message);
         }
         SettingsViewModel settings = new(paths, platform, autoStart, shell, store, ApplyTheme, selfUpdate);
-        MainWindowViewModel model = new(dashboard, apps, automation, settings, automationRuntime);
+        RegistrationCoordinator registration = new(paths, catalog, new DesktopShortcutReader());
+        MainWindowViewModel model = new(dashboard, apps, automation, settings, automationRuntime, registration);
         string? page = ParsePage(Environment.GetCommandLineArgs());
         if (page is not null)
         {

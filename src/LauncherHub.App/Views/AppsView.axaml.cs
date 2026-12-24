@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LauncherHub.App.ViewModels;
 using LauncherHub.Core.IO;
@@ -60,6 +62,37 @@ public partial class AppsView : UserControl
         finally
         {
             _logPollPending = false;
+        }
+    }
+
+    private async void OnImportClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner || owner is not MainWindow main) return;
+        try
+        {
+            IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择要导入的应用、脚本、快捷方式或清单",
+                AllowMultiple = true,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("可导入项目")
+                    {
+                        Patterns = new[] { "*.lnk", "*.json", "*.cmd", "*.bat", "*.ps1", "*.exe" },
+                    },
+                },
+            });
+            List<string> paths = new();
+            foreach (IStorageFile file in files)
+            {
+                string? local = file.TryGetLocalPath();
+                if (!string.IsNullOrWhiteSpace(local)) paths.Add(local);
+            }
+            if (paths.Count > 0) await main.ImportPathsAsync(paths);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("打开导入选择器失败", ex);
         }
     }
 
