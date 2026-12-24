@@ -9,6 +9,7 @@ using LauncherHub.App.ViewModels;
 using LauncherHub.App.Views;
 using LauncherHub.Core;
 using LauncherHub.Core.Automation;
+using LauncherHub.Core.Manifests;
 using LauncherHub.Core.Probing;
 using Xunit;
 
@@ -77,6 +78,47 @@ public sealed class AppSmokeTests
         Assert.Empty(apps.Apps);
         apps.SearchText = "示例";
         Assert.Single(apps.Apps);
+    }
+
+    [AvaloniaFact]
+    public static async Task AppsViewModelExposesLiveLogForCopy()
+    {
+        using TempHome home = new();
+        string appDirectory = Path.Combine(home.DataDirectory, "logged-app");
+        Directory.CreateDirectory(appDirectory);
+        string logPath = Path.Combine(appDirectory, "service.log");
+        File.WriteAllText(logPath, "ready" + Environment.NewLine + "ERROR boom" + Environment.NewLine);
+        AppManifest manifest = new()
+        {
+            Id = "logged",
+            Name = "日志示例",
+            WorkingDirectory = appDirectory,
+            Run = new RunSpec { Log = "service.log" },
+        };
+        StatusProbe probe = TestApps.Probe();
+        AppsViewModel apps = new(new FakeCatalog(manifest), home, new FakeShell(), probe, TestApps.Runner(probe));
+
+        await apps.ActivateAsync();
+        Assert.False(apps.HasLogLines);
+        Assert.Equal(string.Empty, apps.SelectedLogText);
+
+        for (int i = 0; i < 100 && !apps.HasLogLines; i++)
+        {
+            await apps.TickLogAsync();
+            if (!apps.HasLogLines) await Task.Delay(20);
+        }
+        Assert.True(apps.HasLogLines);
+        Assert.Equal(2, apps.SelectedLogLines.Count);
+        Assert.Equal("ready" + Environment.NewLine + "ERROR boom", apps.SelectedLogText);
+
+        File.AppendAllText(logPath, "WARN later" + Environment.NewLine);
+        for (int i = 0; i < 100 && apps.SelectedLogLines.Count < 3; i++)
+        {
+            await apps.TickLogAsync();
+            if (apps.SelectedLogLines.Count < 3) await Task.Delay(20);
+        }
+        Assert.Equal(3, apps.SelectedLogLines.Count);
+        Assert.EndsWith("WARN later", apps.SelectedLogText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

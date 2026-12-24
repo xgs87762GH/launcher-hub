@@ -4,6 +4,20 @@
 
 本文件按版本汇总面向使用者和脚本作者的变化。0.13.0 起的版本与 GitHub Release 标签对应；更早的版本来自提交记录和当时的发布说明。发布产物（setup、portable、SHA-256）见 [Releases](https://github.com/xgs87762GH/launcher-hub/releases)。
 
+## 0.21.1（2026-12-24）
+
+### 新增
+
+- Avalonia 应用页实时日志支持复制：日志行可直接拖选后按 `Ctrl+C` 复制；标题栏新增「复制」按钮，可一键复制当前显示的全部日志，并在操作提示区给出结果反馈。
+
+### 修复
+
+- 发布脚本同步写入 `Directory.Build.props` 的 `VersionPrefix`，确保 Avalonia 版、CLI 与经典版的版本号在每次发版时保持一致。
+
+### 测试
+
+- App 测试新增实时日志文本与增量追加断言；Core 88 项、App 23 项测试通过。
+
 ## 0.21.0（2026-12-24）
 
 ### 新增

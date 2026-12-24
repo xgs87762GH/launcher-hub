@@ -121,11 +121,16 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                 <TextBlock Text="实时日志" Classes="section-title" />
                 <TextBlock Grid.Column="1" Text="{Binding LogStatusText}" Classes="muted"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                            HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="secondary" Content="复制"
+                        Padding="10,4" FontSize="12"
+                        IsEnabled="{Binding HasLogLines}"
+                        Click="OnCopyLogClick"
+                        ToolTip.Tip="复制当前显示的全部日志；也可直接拖选文字后按 Ctrl+C" />
               </Grid>
               <Border Background="{DynamicResource LhChipBrush}" CornerRadius="8" Padding="10,8"
                       MinHeight="150" MaxHeight="260">
@@ -135,11 +140,11 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:LogLineViewModel">
-                      <TextBlock Text="{Binding Text}" Classes="log-line"
-                                 Classes.error="{Binding IsError}"
-                                 Classes.warn="{Binding IsWarn}"
-                                 Classes.success="{Binding IsSuccess}"
-                                 Classes.dim="{Binding IsMuted}" />
+                      <SelectableTextBlock Text="{Binding Text}" Classes="log-line"
+                                           Classes.error="{Binding IsError}"
+                                           Classes.warn="{Binding IsWarn}"
+                                           Classes.success="{Binding IsSuccess}"
+                                           Classes.dim="{Binding IsMuted}" />
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                   <ListBox.Styles>

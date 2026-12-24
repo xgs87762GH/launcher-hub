@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -62,6 +63,29 @@ public partial class AppsView : UserControl
         finally
         {
             _logPollPending = false;
+        }
+    }
+
+    private async void OnCopyLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AppsViewModel viewModel) return;
+        string text = viewModel.SelectedLogText;
+        if (text.Length == 0) return;
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is null)
+            {
+                viewModel.ActionMessage = "无法访问剪贴板";
+                return;
+            }
+            await clipboard.SetTextAsync(text);
+            viewModel.ActionMessage = "已复制 " + viewModel.SelectedLogLines.Count + " 行日志";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("复制实时日志失败", ex);
+            viewModel.ActionMessage = "复制日志失败：" + ex.Message;
         }
     }
 

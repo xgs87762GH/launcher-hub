@@ -60,22 +60,22 @@
       <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
-    <Style Selector="TextBlock.log-line">
+    <Style Selector="SelectableTextBlock.log-line">
       <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
-    <Style Selector="TextBlock.log-line.error">
+    <Style Selector="SelectableTextBlock.log-line.error">
       <Setter Property="Foreground" Value="{DynamicResource LhDangerBrush}" />
     </Style>
-    <Style Selector="TextBlock.log-line.warn">
+    <Style Selector="SelectableTextBlock.log-line.warn">
       <Setter Property="Foreground" Value="{DynamicResource LhWarnBrush}" />
     </Style>
-    <Style Selector="TextBlock.log-line.success">
+    <Style Selector="SelectableTextBlock.log-line.success">
       <Setter Property="Foreground" Value="{DynamicResource LhSuccessBrush}" />
     </Style>
-    <Style Selector="TextBlock.log-line.dim">
+    <Style Selector="SelectableTextBlock.log-line.dim">
       <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
       <Setter Property="Opacity" Value="0.78" />
     </Style>

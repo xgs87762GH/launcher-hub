@@ -120,6 +120,10 @@ $version = $null
 $hubInfo = Get-Content (Join-Path $root 'src\Core\HubInfo.cs') -Raw
 if ($hubInfo -match 'Version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"') { $version = $Matches[1] }
 Check 'version can be read' ($null -ne $version) $version
+$releaseText = Get-Content $release -Raw
+Check 'release.ps1 bumps Avalonia VersionPrefix' ($releaseText -match 'Directory\.Build\.props' -and $releaseText -match 'VersionPrefix')
+$props = Get-Content (Join-Path $root 'Directory.Build.props') -Raw
+Check 'Avalonia VersionPrefix matches HubInfo' ($null -ne $version -and $props -match ('<VersionPrefix>' + [regex]::Escape($version) + '</VersionPrefix>'))
 
 if ($version) {
     $notesPath = Join-Path ([IO.Path]::GetTempPath()) ('lh-notes-' + [guid]::NewGuid().ToString('N') + '.md')

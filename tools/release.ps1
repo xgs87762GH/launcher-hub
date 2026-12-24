@@ -6,7 +6,7 @@
   One command replaces the manual sequence that used to be easy to get wrong:
 
     1. optionally bump the patch/minor/major component
-    2. write the new version into HubInfo.cs and both AssemblyInfo.cs files
+    2. write the new version into HubInfo.cs, both AssemblyInfo.cs files and Directory.Build.props
     3. build the installer and the portable zip (Authenticode-signing them when
        a certificate is configured)
     4. run the smoke, dashboard, UI and installer regressions
@@ -51,7 +51,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $versionFiles = @(
     'src\Core\HubInfo.cs',
     'src\App\AssemblyInfo.cs',
-    'src\Cli\AssemblyInfo.cs'
+    'src\Cli\AssemblyInfo.cs',
+    'Directory.Build.props'
 )
 
 function Get-HubVersion {
@@ -85,6 +86,7 @@ function Set-HubVersion {
         $updated = [regex]::Replace($updated, 'AssemblyFileVersion\("v?[0-9]+\.[0-9]+\.[0-9]+\.0"\)', ('AssemblyFileVersion("' + $NewVersion + '.0")'))
         $updated = [regex]::Replace($updated, 'AssemblyInformationalVersion\("v?[0-9]+\.[0-9]+\.[0-9]+"\)', ('AssemblyInformationalVersion("' + $NewVersion + '")'))
         $updated = [regex]::Replace($updated, 'Version\s*=\s*"[0-9]+\.[0-9]+\.[0-9]+"', ('Version = "' + $NewVersion + '"'))
+        $updated = [regex]::Replace($updated, '<VersionPrefix>[0-9]+\.[0-9]+\.[0-9]+</VersionPrefix>', ('<VersionPrefix>' + $NewVersion + '</VersionPrefix>'))
         if ($updated -eq $text) {
             Write-Warning ('version pattern not found, left unchanged: ' + $relative)
             continue

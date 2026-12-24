@@ -72,6 +72,14 @@ public sealed partial class AppsViewModel : ViewModelBase
 
     public ObservableCollection<LogLineViewModel> SelectedLogLines { get; } = new();
 
+    /// <summary>True when the live log currently contains at least one line; drives the copy button.</summary>
+    public bool HasLogLines => SelectedLogLines.Count > 0;
+
+    /// <summary>Plain text of every line currently shown in the live log.</summary>
+    public string SelectedLogText => SelectedLogLines.Count == 0
+        ? string.Empty
+        : string.Join(Environment.NewLine, SelectedLogLines.Select(line => line.Text));
+
     [ObservableProperty]
     private string _logStatusText = "选择一个应用查看实时日志";
 
@@ -297,8 +305,7 @@ public sealed partial class AppsViewModel : ViewModelBase
         _logTailer = null;
         _logSpec = null;
         _logBaseDirectory = null;
-        _logCharacterCount = 0;
-        SelectedLogLines.Clear();
+        ClearLogLines();
 
         AppItemViewModel? selected = SelectedApp;
         if (selected is null)
@@ -336,8 +343,7 @@ public sealed partial class AppsViewModel : ViewModelBase
             List<string> initial = await Task.Run(() => tailer.Tail(200)).ConfigureAwait(true);
             if (generation != _logGeneration) return;
             _logTailer = tailer;
-            SelectedLogLines.Clear();
-            _logCharacterCount = 0;
+            ClearLogLines();
             AppendLogLines(initial);
             LogStatusText = tailer.FilePath;
         }
@@ -368,11 +374,7 @@ public sealed partial class AppsViewModel : ViewModelBase
                 return (read, tailer.LastReadReset);
             }).ConfigureAwait(true);
             if (generation != _logGeneration || !ReferenceEquals(tailer, _logTailer)) return;
-            if (reset)
-            {
-                SelectedLogLines.Clear();
-                _logCharacterCount = 0;
-            }
+            if (reset) ClearLogLines();
             if (lines.Count > 0) AppendLogLines(lines);
             LogStatusText = tailer.FilePath;
         }
@@ -386,6 +388,13 @@ public sealed partial class AppsViewModel : ViewModelBase
         }
     }
 
+    private void ClearLogLines()
+    {
+        SelectedLogLines.Clear();
+        _logCharacterCount = 0;
+        NotifyLogTextChanged();
+    }
+
     private void AppendLogLines(IEnumerable<string> lines)
     {
         foreach (string line in lines)
@@ -393,13 +402,22 @@ public sealed partial class AppsViewModel : ViewModelBase
             SelectedLogLines.Add(new LogLineViewModel(line, LogText.Classify(line)));
             _logCharacterCount += line.Length + 1;
         }
-        if (_logCharacterCount <= MaxLogCharacters && SelectedLogLines.Count <= MaxLogLines) return;
-        while (SelectedLogLines.Count > 0 &&
-               (_logCharacterCount > TrimLogCharacters || SelectedLogLines.Count > MaxLogLines))
+        if (_logCharacterCount > MaxLogCharacters || SelectedLogLines.Count > MaxLogLines)
         {
-            _logCharacterCount -= SelectedLogLines[0].Text.Length + 1;
-            SelectedLogLines.RemoveAt(0);
+            while (SelectedLogLines.Count > 0 &&
+                   (_logCharacterCount > TrimLogCharacters || SelectedLogLines.Count > MaxLogLines))
+            {
+                _logCharacterCount -= SelectedLogLines[0].Text.Length + 1;
+                SelectedLogLines.RemoveAt(0);
+            }
         }
+        NotifyLogTextChanged();
+    }
+
+    private void NotifyLogTextChanged()
+    {
+        OnPropertyChanged(nameof(HasLogLines));
+        OnPropertyChanged(nameof(SelectedLogText));
     }
 
     [RelayCommand]
