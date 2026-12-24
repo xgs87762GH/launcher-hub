@@ -66,7 +66,7 @@ dotnet build LauncherHub.slnx -c Release --no-restore
 dotnet run --project src\LauncherHub.App\LauncherHub.App.csproj -c Release --no-restore
 ```
 
-跨平台版与 Windows 版使用相同的 `apps\` 清单格式，数据目录可通过 `LAUNCHERHUB_HOME`、`LAUNCHERHUB_APPS`、`LAUNCHERHUB_STATE` 指定。应用页支持把文件夹、快捷方式、脚本或清单拖入窗口，先预览识别结果再确认写入；也可以用应用页「导入」按钮或 CLI 的 `register` / `import` 命令。发布脚本 `tools\publish-avalonia.ps1` 可生成 Windows、Linux、macOS 产物，详见 [跨平台 Avalonia 版](docs/CROSS-PLATFORM.md)。
+跨平台版与 Windows 版使用相同的 `apps\` 清单格式，数据目录可通过 `LAUNCHERHUB_HOME`、`LAUNCHERHUB_APPS`、`LAUNCHERHUB_STATE` 指定。应用页支持把文件夹、快捷方式、脚本或清单拖入窗口，先预览识别结果再确认写入；也可以用应用页「导入」按钮或 CLI 的 `register` / `import` 命令。界面采用 Aurora 深空深色主题（默认深色，可切换跟随系统/浅色）：窗口宽度 ≤ 1180px 时左侧导航收起为图标轨，≤ 860px 时改为底部导航，应用页在窄屏下切换为列表⇄详情单栏。发布脚本 `tools\publish-avalonia.ps1` 可生成 Windows、Linux、macOS 产物，详见 [跨平台 Avalonia 版](docs/CROSS-PLATFORM.md)。
 
 ### 接入第一个项目
 
@@ -154,7 +154,8 @@ dotnet run --project src\LauncherHub.App\LauncherHub.App.csproj -c Release --no-
 
 - 在设置页可以关闭「启动时检查更新」「发现新版本时通知」或「发现新版本后静默下载并自动安装」。
 - 更新源被墙时可在设置页填写「更新代理」（`http://`、`https://`、`socks5://`），或设置环境变量 `LAUNCHERHUB_UPDATE_PROXY`（优先于设置项）。
-- `hub-cli update check [--proxy <地址>]` 立即检查，`hub-cli update status [--json]` 读取缓存。
+- GitHub 下载慢时默认启用「下载加速镜像」：按设置页列表顺序依次尝试 `https://gh-proxy.com/`、`https://ghfast.top/`，全部失败后回退直连；可自定义每行一个镜像（`https://前缀/`、`name=url` 或含 `{url}` 的模板，`#` 注释），或设置 `LAUNCHERHUB_UPDATE_MIRRORS`（`off` 禁用，优先于设置项）。镜像只改写 GitHub 地址，只读令牌只发送给直连请求。
+- `hub-cli update check [--proxy <地址>] [--mirror <地址>]... [--no-mirror]` 立即检查，默认使用内置镜像；`hub-cli update status [--json]` 读取缓存。
 - `hub-cli update token <令牌>` 保存可选的只读 GitHub 令牌（`update token clear` 清除），也可以设置环境变量 `LAUNCHERHUB_UPDATE_TOKEN`。
 - 自定义更新源可设置 `update.feed` 或 `LAUNCHERHUB_UPDATE_URL`。支持自托管 JSON：`{"version":"0.17.0","url":"https://...","notes":"..."}`，也兼容 GitHub Release API 的 `tag_name`/`html_url`/`body`。
 

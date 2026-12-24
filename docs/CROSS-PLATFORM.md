@@ -94,6 +94,7 @@ dotnet run --project src\LauncherHub.Cli\LauncherHub.Cli.csproj -c Release --no-
 3. 界面收到「开始更新」后启动更新助手并退出。助手等待当前进程结束（最多 90 秒），先停止安装目录内残留进程，再把旧的 `app/`、`cli/` 移到同目录的备份，带重试地换入新目录，最后重新启动应用；任一步失败都会回滚备份并用旧版本重启。安装目录里旧的 `app.bak-*`、`cli.bak-*` 和更早助手遗留的备份目录会在应用启动时清理。
 4. 更新过程写入 `<data>\logs\update.log`，应用操作本身仍记录在 `launcher.log`。
 5. 更新源或更新包下载遇到网络限制时，可在设置页填写「更新代理」，或设置环境变量 `LAUNCHERHUB_UPDATE_PROXY`（优先于设置项）。支持 `http://`、`https://`、`socks5://` 地址及带用户名的代理地址；留空则跟随系统代理，loopback 本地更新源始终直连。
+6. 除 HTTP/SOCKS 代理外，还支持「下载加速镜像」（gh-proxy.com 这类前缀代理），与更新代理相互独立、可同时启用。默认顺序为 `https://gh-proxy.com/`（主）→ `https://ghfast.top/`（备）→ 直连兜底：每次请求按顺序尝试，前一个失败（网络错误或非成功状态码）自动回退下一个，错误信息会列出已尝试的入口。镜像只改写 GitHub 域名（`github.com`、`www.github.com`、`raw.githubusercontent.com`、`gist.githubusercontent.com`、`codeload.github.com`），同域不回环，loopback 与 API 地址直连；`LAUNCHERHUB_UPDATE_TOKEN` 等令牌只发送给直连请求，不会经过镜像。可在设置页开关并多行编辑镜像列表（`name=url` 或 `{url}` 模板，`#` 注释，默认留空回退内置链），或用环境变量 `LAUNCHERHUB_UPDATE_MIRRORS` 覆盖（设为 `off`/`none`/`0` 关闭）；命令行对应 `hub-cli update check --mirror <地址>`（可多次）与 `--no-mirror`。
 
 注意：
 
