@@ -157,6 +157,9 @@ public sealed class AppSmokeTests
         UserSettingsStore store = new(Path.Combine(home.StateDirectory, "desktop.json"));
         string applied = string.Empty;
         SettingsViewModel vm = new(home, platform, autoStart, shell, store, theme => applied = theme);
+        // The default theme is already Dark, so switch away first to observe the callback.
+        vm.SelectedTheme = vm.ThemeOptions.First(option => option.Value == "Light");
+        Assert.Equal("Light", applied);
         vm.SelectedTheme = vm.ThemeOptions.First(option => option.Value == "Dark");
         Assert.Equal("Dark", applied);
         vm.AutoStartEnabled = true;

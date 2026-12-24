@@ -6,27 +6,36 @@
   <Application.Styles>
     <fa:FluentAvaloniaTheme />
     <Style Selector="Window">
-      <Setter Property="FontFamily" Value="Noto Sans SC, Microsoft YaHei UI, Segoe UI, Inter, sans-serif" />
+      <Setter Property="FontFamily" Value="Inter, Noto Sans SC, Microsoft YaHei UI, Segoe UI, sans-serif" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
     </Style>
+
+    <!-- Typography -->
     <Style Selector="TextBlock.page-title">
-      <Setter Property="FontSize" Value="26" />
+      <Setter Property="FontSize" Value="24" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
     </Style>
     <Style Selector="TextBlock.page-subtitle">
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="12.5" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.section-title">
-      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
     </Style>
     <Style Selector="TextBlock.item-title">
-      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontSize" Value="13.5" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.detail-title">
+      <Setter Property="FontSize" Value="21" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="FontSize" Value="12" />
@@ -47,7 +56,7 @@
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextDimBrush}" />
     </Style>
     <Style Selector="TextBlock.value">
       <Setter Property="FontSize" Value="13" />
@@ -55,15 +64,15 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.mono">
-      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+      <Setter Property="FontFamily" Value="Cascadia Mono, JetBrains Mono, Consolas, Menlo, monospace" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="SelectableTextBlock.log-line">
-      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
+      <Setter Property="FontFamily" Value="Cascadia Mono, JetBrains Mono, Consolas, Menlo, monospace" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{DynamicResource LhLogTextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="SelectableTextBlock.log-line.error">
@@ -76,42 +85,134 @@
       <Setter Property="Foreground" Value="{DynamicResource LhSuccessBrush}" />
     </Style>
     <Style Selector="SelectableTextBlock.log-line.dim">
-      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
-      <Setter Property="Opacity" Value="0.78" />
+      <Setter Property="Foreground" Value="{DynamicResource LhLogDimBrush}" />
+      <Setter Property="Opacity" Value="0.85" />
     </Style>
+
+    <!-- Surfaces -->
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource LhSurfaceBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="CornerRadius" Value="16" />
       <Setter Property="Padding" Value="20" />
-      <Setter Property="BoxShadow" Value="0 6 18 0 #1A000000" />
+      <Setter Property="BoxShadow" Value="0 10 28 0 #26000000" />
+    </Style>
+    <Style Selector="Border.metric">
+      <Setter Property="Padding" Value="18,16" />
+    </Style>
+    <Style Selector="Border.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="10,9" />
+    </Style>
+    <Style Selector="Border.row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource LhSurfaceHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
+    </Style>
+    <Style Selector="Border.divider">
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource LhBorderBrush}" />
     </Style>
     <Style Selector="Border.chip">
       <Setter Property="Background" Value="{DynamicResource LhChipBrush}" />
-      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="9,4" />
     </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="Background" Value="{DynamicResource LhChipBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="Padding" Value="9,3" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill.ok">
+      <Setter Property="Background" Value="{DynamicResource LhSuccessSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhSuccessBorderBrush}" />
+    </Style>
+    <Style Selector="Border.pill.warn">
+      <Setter Property="Background" Value="{DynamicResource LhWarnSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhWarnBorderBrush}" />
+    </Style>
+    <Style Selector="Border.pill.off">
+      <Setter Property="Background" Value="{DynamicResource LhChipBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
+    </Style>
+    <Style Selector="TextBlock.pill-text">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill.ok TextBlock.pill-text">
+      <Setter Property="Foreground" Value="{DynamicResource LhSuccessBrush}" />
+    </Style>
+    <Style Selector="Border.pill.warn TextBlock.pill-text">
+      <Setter Property="Foreground" Value="{DynamicResource LhWarnBrush}" />
+    </Style>
+    <Style Selector="Border.pill.off TextBlock.pill-text">
+      <Setter Property="Foreground" Value="{DynamicResource LhTextDimBrush}" />
+    </Style>
+    <Style Selector="Ellipse.led">
+      <Setter Property="Width" Value="6" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="Fill" Value="{DynamicResource LhTextDimBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill.ok Ellipse.led">
+      <Setter Property="Fill" Value="{DynamicResource LhSuccessBrush}" />
+    </Style>
+    <Style Selector="Border.pill.warn Ellipse.led">
+      <Setter Property="Fill" Value="{DynamicResource LhWarnBrush}" />
+    </Style>
     <Style Selector="Border.tile">
-      <Setter Property="Background" Value="{DynamicResource LhAccentSoftBrush}" />
-      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="{DynamicResource LhAccentGradientBrush}" />
+      <Setter Property="CornerRadius" Value="11" />
       <Setter Property="Width" Value="36" />
       <Setter Property="Height" Value="36" />
     </Style>
     <Style Selector="TextBlock.tile-letter">
       <Setter Property="FontSize" Value="15" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{DynamicResource LhAccentBrush}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Border.meta-cell">
+      <Setter Property="Background" Value="{DynamicResource LhMetaCellBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="13,11" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+    </Style>
+    <Style Selector="Border.log-card">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.log-body">
+      <Setter Property="Background" Value="{DynamicResource LhLogBgBrush}" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="Border.command-box">
+      <Setter Property="Background" Value="{DynamicResource LhChipBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+
+    <!-- Buttons -->
     <Style Selector="Button.update-badge">
       <Setter Property="Background" Value="{DynamicResource LhAccentSoftBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource LhAccentBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource LhAccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhAccentBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Padding" Value="10,8" />
       <Setter Property="FontSize" Value="11.5" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -122,27 +223,31 @@
       <Setter Property="Foreground" Value="{DynamicResource LhAccentForegroundBrush}" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="{DynamicResource LhAccentBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource LhAccentForegroundBrush}" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="Background" Value="{DynamicResource LhAccentGradientBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Padding" Value="14,8" />
       <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12.5" />
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource LhAccentHoverBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource LhAccentForegroundBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource LhAccentPressedBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource LhAccentForegroundBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
     <Style Selector="Button.secondary">
       <Setter Property="Background" Value="{DynamicResource LhSurfaceBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="11" />
       <Setter Property="Padding" Value="12,7" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource LhSurfaceHoverBrush}" />
@@ -151,11 +256,39 @@
     <Style Selector="Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource LhChipBrush}" />
     </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource LhSurfaceHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
+    </Style>
+    <Style Selector="Button.sm">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- Inputs -->
     <Style Selector="TextBox">
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="10" />
       <Setter Property="Padding" Value="10,8" />
-      <Setter Property="MinHeight" Value="34" />
-      <Setter Property="Background" Value="{DynamicResource LhSurfaceBrush}" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Background" Value="{DynamicResource LhInputBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
@@ -167,23 +300,26 @@
       <Setter Property="BorderThickness" Value="1.5" />
     </Style>
     <Style Selector="ComboBox">
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="MinHeight" Value="36" />
       <Setter Property="Padding" Value="10,5" />
-      <Setter Property="Background" Value="{DynamicResource LhSurfaceBrush}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Background" Value="{DynamicResource LhInputBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource LhBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
+
+    <!-- Navigation -->
     <Style Selector="ListBox.nav">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem">
-      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Padding" Value="12,10" />
       <Setter Property="Margin" Value="0,0,0,4" />
-      <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -191,10 +327,54 @@
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource LhSurfaceSelectedBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource LhAccentBrush}" />
-      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhAccentBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:selected">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.nav-text">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="Foreground" Value="{DynamicResource LhTextMutedBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected TextBlock.nav-text">
+      <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected PathIcon.nav-icon">
+      <Setter Property="Foreground" Value="{DynamicResource LhAccentBrush}" />
+    </Style>
+    <Style Selector="ListBox.nav.compact ListBoxItem">
+      <Setter Property="Padding" Value="0,11" />
+    </Style>
+    <Style Selector="ListBox.nav.compact StackPanel.nav-row">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Spacing" Value="0" />
+    </Style>
+    <Style Selector="ListBox.nav.compact TextBlock.nav-text">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.bottom-nav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.bottom-nav ListBoxItem">
+      <Setter Property="Padding" Value="6,7" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.bottom-nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource LhSurfaceSelectedBrush}" />
+    </Style>
+    <Style Selector="ListBox.bottom-nav ListBoxItem:selected PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource LhAccentBrush}" />
+    </Style>
+    <Style Selector="ListBox.bottom-nav ListBoxItem:selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource LhTextBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="ListBox.apps">
@@ -203,9 +383,9 @@
       <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="ListBox.apps ListBoxItem">
-      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="Padding" Value="10,9" />
       <Setter Property="Margin" Value="0,0,0,4" />
-      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.apps ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -213,34 +393,72 @@
     </Style>
     <Style Selector="ListBox.apps ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource LhSurfaceSelectedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LhAccentBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
     </Style>
   </Application.Styles>
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="LhBgBrush" Color="#0A0C11" />
-          <SolidColorBrush x:Key="LhSidebarBrush" Color="#0E121A" />
-          <SolidColorBrush x:Key="LhSurfaceBrush" Color="#11151F" />
-          <SolidColorBrush x:Key="LhSurfaceHoverBrush" Color="#1A2030" />
-          <SolidColorBrush x:Key="LhSurfaceSelectedBrush" Color="#182544" />
-          <SolidColorBrush x:Key="LhBorderBrush" Color="#242B3A" />
-          <SolidColorBrush x:Key="LhBorderStrongBrush" Color="#343E52" />
-          <SolidColorBrush x:Key="LhTextBrush" Color="#E9EDF5" />
-          <SolidColorBrush x:Key="LhTextMutedBrush" Color="#98A2B5" />
-          <SolidColorBrush x:Key="LhAccentBrush" Color="#5B8CFF" />
-          <SolidColorBrush x:Key="LhAccentHoverBrush" Color="#739EFF" />
-          <SolidColorBrush x:Key="LhAccentPressedBrush" Color="#4A78E6" />
-          <SolidColorBrush x:Key="LhAccentForegroundBrush" Color="#08101F" />
-          <SolidColorBrush x:Key="LhAccentSoftBrush" Color="#1B2A4A" />
-          <SolidColorBrush x:Key="LhSuccessBrush" Color="#43D9A0" />
-          <SolidColorBrush x:Key="LhWarnBrush" Color="#F5B84B" />
-          <SolidColorBrush x:Key="LhDangerBrush" Color="#FF7373" />
-          <SolidColorBrush x:Key="LhChipBrush" Color="#171D29" />
+          <SolidColorBrush x:Key="LhBgBrush" Color="#070A12" />
+          <SolidColorBrush x:Key="LhSidebarBrush" Color="#0B101C" />
+          <LinearGradientBrush x:Key="LhRailBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#F20C1120" />
+            <GradientStop Offset="1" Color="#F2090D18" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="LhSurfaceBrush" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="LhSurfaceHoverBrush" Color="#17FFFFFF" />
+          <SolidColorBrush x:Key="LhSurfaceSelectedBrush" Color="#266C8CFF" />
+          <SolidColorBrush x:Key="LhBorderBrush" Color="#14FFFFFF" />
+          <SolidColorBrush x:Key="LhBorderStrongBrush" Color="#24FFFFFF" />
+          <SolidColorBrush x:Key="LhTextBrush" Color="#EEF2FB" />
+          <SolidColorBrush x:Key="LhTextMutedBrush" Color="#8E9AB3" />
+          <SolidColorBrush x:Key="LhTextDimBrush" Color="#5D6980" />
+          <SolidColorBrush x:Key="LhAccentBrush" Color="#6C8CFF" />
+          <SolidColorBrush x:Key="LhAccent2Brush" Color="#9B6CFF" />
+          <SolidColorBrush x:Key="LhAccentHoverBrush" Color="#7F9BFF" />
+          <SolidColorBrush x:Key="LhAccentPressedBrush" Color="#5C7AEB" />
+          <SolidColorBrush x:Key="LhAccentForegroundBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="LhAccentSoftBrush" Color="#246C8CFF" />
+          <SolidColorBrush x:Key="LhAccentBorderBrush" Color="#666C8CFF" />
+          <LinearGradientBrush x:Key="LhAccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#6C8CFF" />
+            <GradientStop Offset="1" Color="#8F6BFF" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="LhSuccessBrush" Color="#3DDC97" />
+          <SolidColorBrush x:Key="LhWarnBrush" Color="#F6B84B" />
+          <SolidColorBrush x:Key="LhDangerBrush" Color="#FF6B7A" />
+          <SolidColorBrush x:Key="LhSuccessSoftBrush" Color="#1F3DDC97" />
+          <SolidColorBrush x:Key="LhSuccessBorderBrush" Color="#473DDC97" />
+          <SolidColorBrush x:Key="LhWarnSoftBrush" Color="#1FF6B84B" />
+          <SolidColorBrush x:Key="LhWarnBorderBrush" Color="#4DF6B84B" />
+          <SolidColorBrush x:Key="LhChipBrush" Color="#0FFFFFFF" />
+          <SolidColorBrush x:Key="LhInputBrush" Color="#33000000" />
+          <SolidColorBrush x:Key="LhLogBgBrush" Color="#060911" />
+          <SolidColorBrush x:Key="LhLogTextBrush" Color="#9FB0CC" />
+          <SolidColorBrush x:Key="LhLogDimBrush" Color="#4D5B75" />
+          <SolidColorBrush x:Key="LhMetaCellBrush" Color="#0D1322" />
+          <RadialGradientBrush x:Key="LhGlowBlueBrush">
+            <GradientStop Offset="0" Color="#386C8CFF" />
+            <GradientStop Offset="1" Color="#006C8CFF" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="LhGlowPurpleBrush">
+            <GradientStop Offset="0" Color="#299B6CFF" />
+            <GradientStop Offset="1" Color="#009B6CFF" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="LhGlowGreenBrush">
+            <GradientStop Offset="0" Color="#0F3DDC97" />
+            <GradientStop Offset="1" Color="#003DDC97" />
+          </RadialGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="LhBgBrush" Color="#F4F6FA" />
+          <SolidColorBrush x:Key="LhBgBrush" Color="#F3F5FB" />
           <SolidColorBrush x:Key="LhSidebarBrush" Color="#FFFFFF" />
+          <LinearGradientBrush x:Key="LhRailBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#FFFFFFFF" />
+            <GradientStop Offset="1" Color="#FFF7F9FF" />
+          </LinearGradientBrush>
           <SolidColorBrush x:Key="LhSurfaceBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="LhSurfaceHoverBrush" Color="#EEF2F8" />
           <SolidColorBrush x:Key="LhSurfaceSelectedBrush" Color="#E4EDFF" />
@@ -248,15 +466,43 @@
           <SolidColorBrush x:Key="LhBorderStrongBrush" Color="#CFD6E3" />
           <SolidColorBrush x:Key="LhTextBrush" Color="#0F1424" />
           <SolidColorBrush x:Key="LhTextMutedBrush" Color="#526078" />
-          <SolidColorBrush x:Key="LhAccentBrush" Color="#2F6BFF" />
-          <SolidColorBrush x:Key="LhAccentHoverBrush" Color="#255DE6" />
-          <SolidColorBrush x:Key="LhAccentPressedBrush" Color="#1D4BC4" />
+          <SolidColorBrush x:Key="LhTextDimBrush" Color="#8A94A8" />
+          <SolidColorBrush x:Key="LhAccentBrush" Color="#3F63F5" />
+          <SolidColorBrush x:Key="LhAccent2Brush" Color="#7C5CF0" />
+          <SolidColorBrush x:Key="LhAccentHoverBrush" Color="#3156E8" />
+          <SolidColorBrush x:Key="LhAccentPressedBrush" Color="#2646C8" />
           <SolidColorBrush x:Key="LhAccentForegroundBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="LhAccentSoftBrush" Color="#E8F0FF" />
+          <SolidColorBrush x:Key="LhAccentSoftBrush" Color="#E8EEFF" />
+          <SolidColorBrush x:Key="LhAccentBorderBrush" Color="#4D3F63F5" />
+          <LinearGradientBrush x:Key="LhAccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#3F63F5" />
+            <GradientStop Offset="1" Color="#7C5CF0" />
+          </LinearGradientBrush>
           <SolidColorBrush x:Key="LhSuccessBrush" Color="#0E9F6E" />
           <SolidColorBrush x:Key="LhWarnBrush" Color="#B45309" />
           <SolidColorBrush x:Key="LhDangerBrush" Color="#DC2626" />
+          <SolidColorBrush x:Key="LhSuccessSoftBrush" Color="#1F0E9F6E" />
+          <SolidColorBrush x:Key="LhSuccessBorderBrush" Color="#4D0E9F6E" />
+          <SolidColorBrush x:Key="LhWarnSoftBrush" Color="#1FB45309" />
+          <SolidColorBrush x:Key="LhWarnBorderBrush" Color="#4DB45309" />
           <SolidColorBrush x:Key="LhChipBrush" Color="#EEF2F9" />
+          <SolidColorBrush x:Key="LhInputBrush" Color="#F7F9FE" />
+          <SolidColorBrush x:Key="LhLogBgBrush" Color="#0B1220" />
+          <SolidColorBrush x:Key="LhLogTextBrush" Color="#9FB0CC" />
+          <SolidColorBrush x:Key="LhLogDimBrush" Color="#4D5B75" />
+          <SolidColorBrush x:Key="LhMetaCellBrush" Color="#F7F9FE" />
+          <RadialGradientBrush x:Key="LhGlowBlueBrush">
+            <GradientStop Offset="0" Color="#1F6C8CFF" />
+            <GradientStop Offset="1" Color="#006C8CFF" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="LhGlowPurpleBrush">
+            <GradientStop Offset="0" Color="#149B6CFF" />
+            <GradientStop Offset="1" Color="#009B6CFF" />
+          </RadialGradientBrush>
+          <RadialGradientBrush x:Key="LhGlowGreenBrush">
+            <GradientStop Offset="0" Color="#0A3DDC97" />
+            <GradientStop Offset="1" Color="#003DDC97" />
+          </RadialGradientBrush>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>

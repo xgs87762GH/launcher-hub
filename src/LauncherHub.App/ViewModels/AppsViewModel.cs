@@ -89,6 +89,18 @@ public sealed partial class AppsViewModel : ViewModelBase
     [ObservableProperty]
     private AppItemViewModel? _selectedApp;
 
+    /// <summary>True when the page is rendered as a single column (list ⇄ detail) on narrow windows.</summary>
+    [ObservableProperty]
+    private bool _isNarrow;
+
+    /// <summary>Narrow mode only: whether the detail pane is shown instead of the list.</summary>
+    [ObservableProperty]
+    private bool _isDetailOpen;
+
+    partial void OnIsNarrowChanged(bool value) => NotifyPaneVisibility();
+
+    partial void OnIsDetailOpenChanged(bool value) => NotifyPaneVisibility();
+
     public string SummaryText
     {
         get => _summaryText;
@@ -98,7 +110,10 @@ public sealed partial class AppsViewModel : ViewModelBase
     public bool HasSelection
     {
         get => _hasSelection;
-        private set => SetProperty(ref _hasSelection, value);
+        private set
+        {
+            if (SetProperty(ref _hasSelection, value)) NotifyPaneVisibility();
+        }
     }
 
     public bool HasSelectedIssues
@@ -125,7 +140,15 @@ public sealed partial class AppsViewModel : ViewModelBase
         private set => SetProperty(ref _issuesTitle, value);
     }
 
-    public bool ShowEmptySelection => !HasSelection;
+    public bool ShowEmptySelection => !IsNarrow && !HasSelection;
+
+    /// <summary>Wide: always show the list. Narrow: show the list only while the detail is closed.</summary>
+    public bool IsListPaneVisible => !IsNarrow || !IsDetailOpen;
+
+    /// <summary>Wide: show the detail whenever something is selected. Narrow: only when opened from the list.</summary>
+    public bool IsDetailPaneVisible => IsNarrow ? IsDetailOpen && HasSelection : HasSelection;
+
+    public bool IsBackButtonVisible => IsNarrow && IsDetailOpen;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActionMessage))]
@@ -281,7 +304,8 @@ public sealed partial class AppsViewModel : ViewModelBase
     private void OnSelectionChanged()
     {
         HasSelection = SelectedApp is not null;
-        OnPropertyChanged(nameof(ShowEmptySelection));
+        if (SelectedApp is null) IsDetailOpen = false;
+        NotifyPaneVisibility();
         HasSelectedUrl = SelectedApp?.HasHomeUrl ?? false;
         SelectedIssues.Clear();
         if (SelectedApp is not null)
@@ -418,6 +442,28 @@ public sealed partial class AppsViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasLogLines));
         OnPropertyChanged(nameof(SelectedLogText));
+    }
+
+    private void NotifyPaneVisibility()
+    {
+        OnPropertyChanged(nameof(IsListPaneVisible));
+        OnPropertyChanged(nameof(IsDetailPaneVisible));
+        OnPropertyChanged(nameof(ShowEmptySelection));
+        OnPropertyChanged(nameof(IsBackButtonVisible));
+    }
+
+    /// <summary>Narrow mode: open the detail pane for the selected app.</summary>
+    [RelayCommand]
+    private void OpenDetail()
+    {
+        if (SelectedApp is not null) IsDetailOpen = true;
+    }
+
+    /// <summary>Narrow mode: go back from the detail pane to the list.</summary>
+    [RelayCommand]
+    private void CloseDetail()
+    {
+        IsDetailOpen = false;
     }
 
     [RelayCommand]

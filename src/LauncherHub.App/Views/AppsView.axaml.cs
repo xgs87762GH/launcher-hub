@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LauncherHub.App.ViewModels;
 using LauncherHub.Core.IO;
 
@@ -14,6 +16,9 @@ namespace LauncherHub.App.Views;
 
 public partial class AppsView : UserControl
 {
+    private const double NarrowBreakpoint = 900;
+    private const double SingleColumnMetaBreakpoint = 620;
+
     private DispatcherTimer? _logTimer;
     private bool _logPollPending;
     private bool _editOpening;
@@ -21,6 +26,62 @@ public partial class AppsView : UserControl
     public AppsView()
     {
         InitializeComponent();
+        AppList.AddHandler(PointerReleasedEvent, OnAppListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty || change.Property == DataContextProperty)
+            ApplyLayout();
+    }
+
+    /// <summary>
+    /// Wide layout shows list + detail side by side; below 900px the page becomes a single
+    /// column that switches between list and detail (with a back button).
+    /// </summary>
+    private void ApplyLayout()
+    {
+        if (DataContext is not AppsViewModel viewModel) return;
+        double width = Bounds.Width;
+        if (width <= 0) return;
+        bool narrow = width < NarrowBreakpoint;
+        viewModel.IsNarrow = narrow;
+        if (narrow)
+        {
+            AppsBody.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetColumn(ListCard, 0);
+            Grid.SetColumn(DetailScroll, 0);
+            Grid.SetColumn(EmptyCard, 0);
+        }
+        else
+        {
+            AppsBody.ColumnDefinitions = new ColumnDefinitions("330,16,*");
+            Grid.SetColumn(ListCard, 0);
+            Grid.SetColumn(DetailScroll, 2);
+            Grid.SetColumn(EmptyCard, 2);
+            viewModel.IsDetailOpen = false;
+        }
+        int metaColumns = width < SingleColumnMetaBreakpoint ? 1 : 2;
+        if (MetaGrid.Columns != metaColumns) MetaGrid.Columns = metaColumns;
+    }
+
+    private void OnAppListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        if (DataContext is not AppsViewModel viewModel || !viewModel.IsNarrow || viewModel.SelectedApp is null) return;
+        if (e.Source is not Visual source) return;
+        if (FindListBoxItem(source) is null) return;
+        viewModel.OpenDetailCommand.Execute(null);
+    }
+
+    private static ListBoxItem? FindListBoxItem(Visual source)
+    {
+        for (Visual? current = source; current is not null; current = current.GetVisualParent())
+        {
+            if (current is ListBoxItem item) return item;
+        }
+        return null;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

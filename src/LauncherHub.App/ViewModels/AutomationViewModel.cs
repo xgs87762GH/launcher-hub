@@ -73,8 +73,20 @@ public sealed partial class AutomationViewModel : ViewModelBase
     public string StateText
     {
         get => _stateText;
-        private set => SetProperty(ref _stateText, value);
+        private set
+        {
+            if (!SetProperty(ref _stateText, value)) return;
+            OnPropertyChanged(nameof(IsEnabledState));
+            OnPropertyChanged(nameof(IsPausedState));
+            OnPropertyChanged(nameof(IsDisabledState));
+        }
     }
+
+    public bool IsEnabledState => StateText == "已启用";
+
+    public bool IsPausedState => StateText == "已暂停";
+
+    public bool IsDisabledState => StateText == "已停用";
 
     public string PausedText
     {

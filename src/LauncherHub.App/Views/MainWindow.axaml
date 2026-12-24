@@ -6,8 +6,8 @@
         x:DataType="vm:MainWindowViewModel"
         Title="Launcher Hub"
         Icon="/Assets/hub.ico"
-        Width="1280" Height="820"
-        MinWidth="980" MinHeight="640"
+        Width="1280" Height="800"
+        MinWidth="720" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource LhBgBrush}">
   <Window.DataTemplates>
@@ -25,56 +25,108 @@
     </DataTemplate>
   </Window.DataTemplates>
 
-  <Grid ColumnDefinitions="226,*">
-    <Border Grid.Column="0"
-            Background="{DynamicResource LhSidebarBrush}"
+  <Grid x:Name="Root" ColumnDefinitions="236,*" RowDefinitions="*,Auto">
+    <!-- Aurora ambient glow -->
+    <Grid Grid.RowSpan="2" Grid.ColumnSpan="2" IsHitTestVisible="False" ClipToBounds="True">
+      <Ellipse Width="860" Height="560" HorizontalAlignment="Right" VerticalAlignment="Top"
+               Margin="0,-240,-200,0" Fill="{DynamicResource LhGlowBlueBrush}" />
+      <Ellipse Width="760" Height="500" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+               Margin="-180,0,0,-220" Fill="{DynamicResource LhGlowPurpleBrush}" />
+      <Ellipse Width="520" Height="380" HorizontalAlignment="Center" VerticalAlignment="Center"
+               Fill="{DynamicResource LhGlowGreenBrush}" />
+    </Grid>
+
+    <Border x:Name="Rail" Grid.RowSpan="2" Grid.Column="0"
+            Background="{DynamicResource LhRailBrush}"
             BorderBrush="{DynamicResource LhBorderBrush}"
             BorderThickness="0,0,1,0">
-      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="14,18,14,16">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource LhAccentBrush}">
-            <PathIcon Width="20" Height="20" Foreground="{DynamicResource LhAccentForegroundBrush}"
+      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="14,20,14,16">
+        <StackPanel x:Name="BrandRow" Orientation="Horizontal" Spacing="11" Margin="6,2,6,0">
+          <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource LhAccentGradientBrush}"
+                  BoxShadow="0 8 24 -8 #B06C8CFF">
+            <PathIcon Width="20" Height="20" Foreground="#FFFFFF"
                       Data="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" />
           </Border>
-          <StackPanel VerticalAlignment="Center" Spacing="1">
+          <StackPanel x:Name="BrandText" VerticalAlignment="Center" Spacing="1">
             <TextBlock Text="Launcher Hub" FontSize="15" FontWeight="SemiBold"
                        Foreground="{DynamicResource LhTextBrush}" />
             <TextBlock Text="跨平台启动器控制台" FontSize="11"
-                       Foreground="{DynamicResource LhTextMutedBrush}" />
+                       Foreground="{DynamicResource LhTextDimBrush}" />
           </StackPanel>
         </StackPanel>
 
-        <ListBox Grid.Row="1" Classes="nav" Margin="0,22,0,0"
+        <TextBlock x:Name="NavLabel" Grid.Row="1" Text="工作台" FontSize="10.5"
+                   Foreground="{DynamicResource LhTextDimBrush}" Margin="10,16,10,6" />
+
+        <ListBox x:Name="NavList" Grid.Row="2" Classes="nav"
                  ItemsSource="{Binding NavItems}"
                  SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NavItem">
-              <StackPanel Orientation="Horizontal" Spacing="11">
-                <PathIcon Width="17" Height="17" Foreground="{DynamicResource LhAccentBrush}"
+              <StackPanel Classes="nav-row" Orientation="Horizontal" Spacing="11">
+                <PathIcon Classes="nav-icon" Width="17" Height="17"
+                          Foreground="{DynamicResource LhTextMutedBrush}"
                           Data="{Binding Icon}" />
-                <TextBlock Text="{Binding Title}" FontSize="13.5"
-                           Foreground="{DynamicResource LhTextBrush}" VerticalAlignment="Center" />
+                <TextBlock Classes="nav-text" Text="{Binding Title}" />
               </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
 
         <StackPanel Grid.Row="3" Spacing="8">
-          <Border Classes="chip" Padding="12,9">
-            <TextBlock Text="{Binding AutoStartText}" FontSize="11.5"
-                       Foreground="{DynamicResource LhTextMutedBrush}" TextWrapping="Wrap" />
+          <Border x:Name="AutoStartChip" Classes="chip" Padding="10,8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Classes="led" Fill="{DynamicResource LhAccentBrush}" />
+              <TextBlock Text="{Binding AutoStartText}" FontSize="11"
+                         Foreground="{DynamicResource LhTextMutedBrush}"
+                         TextWrapping="Wrap" VerticalAlignment="Center" />
+            </StackPanel>
           </Border>
-          <Button Classes="update-badge"
-                  IsVisible="{Binding HasUpdate}"
-                  Command="{Binding OpenUpdatePageCommand}"
-                  Content="{Binding UpdateBadgeText}"
-                  ToolTip.Tip="打开设置查看更新" />
-          <TextBlock Text="{Binding VersionText}" Margin="4,0,0,0" FontSize="11.5"
-                     Foreground="{DynamicResource LhTextMutedBrush}" />
+          <Border IsVisible="{Binding HasUpdate}">
+            <Panel>
+              <Button x:Name="UpdateBadgeWide" Classes="update-badge"
+                      Command="{Binding OpenUpdatePageCommand}"
+                      Content="{Binding UpdateBadgeText}"
+                      ToolTip.Tip="打开设置查看更新" />
+              <Button x:Name="UpdateBadgeCompact" Classes="update-badge"
+                      Command="{Binding OpenUpdatePageCommand}"
+                      Content="↑" IsVisible="False"
+                      ToolTip.Tip="打开设置查看更新" />
+            </Panel>
+          </Border>
+          <TextBlock x:Name="RailVersion" Text="{Binding VersionText}" Margin="4,0,0,0" FontSize="11"
+                     Foreground="{DynamicResource LhTextDimBrush}" />
         </StackPanel>
       </Grid>
     </Border>
 
-    <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+    <ContentControl x:Name="PageHost" Grid.Column="1" Grid.Row="0" Content="{Binding CurrentPage}" />
+
+    <!-- Narrow window navigation (<= 860px) -->
+    <Border x:Name="BottomNav" Grid.Row="1" Grid.ColumnSpan="2" IsVisible="False"
+            Background="{DynamicResource LhSidebarBrush}"
+            BorderBrush="{DynamicResource LhBorderBrush}"
+            BorderThickness="0,1,0,0" Padding="10,6">
+      <ListBox Classes="bottom-nav" ItemsSource="{Binding NavItems}"
+               SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Rows="1" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:NavItem">
+            <StackPanel Spacing="3" HorizontalAlignment="Center">
+              <PathIcon Width="18" Height="18" Data="{Binding Icon}"
+                        Foreground="{DynamicResource LhTextMutedBrush}"
+                        HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding Title}" FontSize="10"
+                         Foreground="{DynamicResource LhTextMutedBrush}"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
   </Grid>
 </Window>

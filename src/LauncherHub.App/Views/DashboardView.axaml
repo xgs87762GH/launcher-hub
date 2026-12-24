@@ -4,19 +4,19 @@
              x:Class="LauncherHub.App.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <ScrollViewer>
-    <StackPanel Margin="32,26,32,32" Spacing="18">
+    <StackPanel Margin="30,24,30,34" Spacing="16">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <StackPanel Spacing="4">
           <TextBlock Text="仪表盘" Classes="page-title" />
           <TextBlock Text="{Binding Subtitle}" Classes="page-subtitle" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Classes="secondary" Content="刷新" Command="{Binding ReloadCommand}" />
-          <Button Classes="secondary" Content="打开数据目录" Command="{Binding OpenDataDirectoryCommand}" />
+          <Button Classes="secondary sm" Content="刷新" Command="{Binding ReloadCommand}" />
+          <Button Classes="secondary sm" Content="打开数据目录" Command="{Binding OpenDataDirectoryCommand}" />
         </StackPanel>
       </Grid>
 
-      <ItemsControl ItemsSource="{Binding Metrics}">
+      <ItemsControl x:Name="MetricsList" ItemsSource="{Binding Metrics}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="4" />
@@ -24,10 +24,10 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MetricItem">
-            <Border Classes="card" Margin="0,0,12,0" Padding="18,15">
-              <StackPanel Spacing="5">
+            <Border Classes="card metric" Margin="0,0,12,12">
+              <StackPanel Spacing="4">
                 <TextBlock Text="{Binding Label}" Classes="label" />
-                <TextBlock Text="{Binding Value}" FontSize="24" FontWeight="SemiBold"
+                <TextBlock Text="{Binding Value}" FontSize="28" FontWeight="Bold"
                            Foreground="{DynamicResource LhTextBrush}" />
                 <TextBlock Text="{Binding Hint}" Classes="muted" />
               </StackPanel>
@@ -36,11 +36,12 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <Grid ColumnDefinitions="1.5*,*" ColumnSpacing="18">
-        <Border Classes="card">
-          <StackPanel Spacing="12">
+      <Grid x:Name="DashGrid" ColumnDefinitions="1.5*,*" RowDefinitions="Auto,Auto"
+            ColumnSpacing="16" RowSpacing="16">
+        <Border x:Name="AppsCard" Grid.Row="0" Grid.Column="0" Classes="card">
+          <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="应用" Classes="section-title" />
+              <TextBlock Text="应用总览" Classes="section-title" />
               <TextBlock Grid.Column="1" Text="{Binding Apps.Count, StringFormat='{}{0} 个'}" Classes="muted" />
             </Grid>
             <TextBlock Text="还没有应用清单。把清单 JSON 放进应用目录后点击刷新。"
@@ -48,27 +49,26 @@
             <ItemsControl ItemsSource="{Binding Apps}" IsVisible="{Binding HasApps}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AppItemViewModel">
-                  <Border Padding="10,8" Margin="0,0,0,4"
-                          Background="{DynamicResource LhChipBrush}" CornerRadius="9">
+                  <Border Classes="row" Margin="0,0,0,4">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
-                      <Border Classes="tile" Width="32" Height="32">
+                      <Border Classes="tile" Width="34" Height="34">
                         <TextBlock Text="{Binding Letter}" Classes="tile-letter" FontSize="14" />
                       </Border>
                       <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" Classes="item-title" />
-                        <TextBlock Text="{Binding Subtitle}" Classes="muted" />
+                        <TextBlock Text="{Binding Name}" Classes="item-title"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock Text="{Binding Subtitle}" Classes="muted"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                       </StackPanel>
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Border Classes="chip">
-                          <TextBlock Text="{Binding StateText}" Classes="state-chip"
-                                     Classes.running="{Binding IsRunning}"
-                                     Classes.degraded="{Binding IsDegraded}" />
-                        </Border>
-                        <Border Classes="chip">
-                          <TextBlock Text="{Binding ProfileText}" FontSize="11.5"
-                                     Foreground="{DynamicResource LhTextMutedBrush}" />
-                        </Border>
-                      </StackPanel>
+                      <Border Grid.Column="2" Classes="pill"
+                              Classes.ok="{Binding IsRunning}"
+                              Classes.warn="{Binding IsDegraded}"
+                              Classes.off="{Binding IsStopped}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Ellipse Classes="led" />
+                          <TextBlock Text="{Binding StateText}" Classes="pill-text" />
+                        </StackPanel>
+                      </Border>
                     </Grid>
                   </Border>
                 </DataTemplate>
@@ -77,7 +77,7 @@
           </StackPanel>
         </Border>
 
-        <StackPanel Grid.Column="1" Spacing="14">
+        <StackPanel x:Name="SidePanel" Grid.Row="0" Grid.Column="1" Spacing="16">
           <Border Classes="card">
             <StackPanel Spacing="10">
               <Grid ColumnDefinitions="*,Auto">
@@ -88,11 +88,16 @@
               <ItemsControl ItemsSource="{Binding Issues}" IsVisible="{Binding HasIssues}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:IssueItemViewModel">
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3">
-                      <PathIcon Width="14" Height="14" Data="{Binding Geometry}"
-                                Foreground="{DynamicResource LhWarnBrush}" />
-                      <TextBlock Text="{Binding Message}" Classes="muted" TextWrapping="Wrap" MaxWidth="310" />
-                    </StackPanel>
+                    <Border BorderBrush="{DynamicResource LhBorderBrush}" BorderThickness="0,1,0,0"
+                            Padding="0,7" Margin="0,2">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <PathIcon Width="14" Height="14" Data="{Binding Geometry}"
+                                  Foreground="{DynamicResource LhWarnBrush}"
+                                  VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Message}" Classes="muted"
+                                   TextWrapping="Wrap" />
+                      </Grid>
+                    </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

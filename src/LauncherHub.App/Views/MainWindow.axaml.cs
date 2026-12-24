@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -15,8 +16,14 @@ namespace LauncherHub.App.Views;
 
 public partial class MainWindow : Window
 {
+    private const double CompactBreakpoint = 1180;
+    private const double NarrowBreakpoint = 860;
+
     private bool _allowClose;
     private bool _dropBusy;
+    private bool _layoutReady;
+    private bool _compactLayout;
+    private bool _narrowLayout;
 
     /// <summary>Delay before starting background services, used by <c>--autostart --delay N</c>.</summary>
     public int StartDelaySeconds { get; set; }
@@ -31,6 +38,49 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragEnterEvent, OnDragOver, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
         AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty || change.Property == DataContextProperty)
+            ApplyResponsiveLayout();
+    }
+
+    /// <summary>
+    /// Adapts the shell to three width bands (Aurora layout): full rail (&gt; 1180),
+    /// compact icon rail (&lt;= 1180) and bottom navigation (&lt;= 860).
+    /// </summary>
+    private void ApplyResponsiveLayout()
+    {
+        double width = Bounds.Width > 0 ? Bounds.Width : Width;
+        if (double.IsNaN(width) || width <= 0) return;
+        bool narrow = width <= NarrowBreakpoint;
+        bool compact = !narrow && width <= CompactBreakpoint;
+        if (_layoutReady && narrow == _narrowLayout && compact == _compactLayout) return;
+        _layoutReady = true;
+        _narrowLayout = narrow;
+        _compactLayout = compact;
+
+        Root.ColumnDefinitions = narrow
+            ? new ColumnDefinitions("*")
+            : new ColumnDefinitions(compact ? "76,*" : "236,*");
+        Rail.IsVisible = !narrow;
+        BottomNav.IsVisible = narrow;
+        Grid.SetColumn(PageHost, narrow ? 0 : 1);
+        Grid.SetColumn(BottomNav, 0);
+        Grid.SetColumnSpan(BottomNav, narrow ? 1 : 2);
+
+        BrandText.IsVisible = !compact;
+        NavLabel.IsVisible = !compact;
+        AutoStartChip.IsVisible = !compact;
+        RailVersion.IsVisible = !compact;
+        UpdateBadgeWide.IsVisible = !compact;
+        UpdateBadgeCompact.IsVisible = compact;
+        BrandRow.HorizontalAlignment = compact ? Avalonia.Layout.HorizontalAlignment.Center : Avalonia.Layout.HorizontalAlignment.Left;
+        Rail.Padding = compact ? new Thickness(10, 20, 10, 16) : new Thickness(14, 20, 14, 16);
+        if (compact) NavList.Classes.Add("compact");
+        else NavList.Classes.Remove("compact");
     }
 
     private static List<string> GetDroppedPaths(DragEventArgs e)

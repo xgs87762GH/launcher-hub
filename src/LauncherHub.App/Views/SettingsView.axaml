@@ -4,22 +4,22 @@
              x:Class="LauncherHub.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer>
-    <StackPanel Margin="32,26,32,32" Spacing="16" MaxWidth="980" HorizontalAlignment="Left">
+    <StackPanel Margin="30,24,30,34" Spacing="16" MaxWidth="920" HorizontalAlignment="Left">
       <StackPanel Spacing="4">
         <TextBlock Text="设置" Classes="page-title" />
         <TextBlock Text="外观、窗口行为、开机自启与更新" Classes="page-subtitle" />
       </StackPanel>
 
       <Border Classes="card">
-        <StackPanel Spacing="12">
+        <StackPanel Spacing="14">
           <TextBlock Text="外观" Classes="section-title" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
               <TextBlock Text="主题" FontSize="13.5" FontWeight="SemiBold"
                          Foreground="{DynamicResource LhTextBrush}" />
               <TextBlock Text="界面颜色模式，立即生效。" Classes="muted" />
             </StackPanel>
-            <ComboBox Grid.Column="1" MinWidth="160"
+            <ComboBox Grid.Column="1" MinWidth="150"
                       ItemsSource="{Binding ThemeOptions}"
                       SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
               <ComboBox.ItemTemplate>
@@ -33,10 +33,10 @@
       </Border>
 
       <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="启动" Classes="section-title" />
+        <StackPanel Spacing="14">
+          <TextBlock Text="启动与窗口" Classes="section-title" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
               <TextBlock Text="开机自动启动 Launcher Hub" FontSize="13.5" FontWeight="SemiBold"
                          Foreground="{DynamicResource LhTextBrush}" />
               <TextBlock Text="{Binding AutoStartStatus}" Classes="muted" />
@@ -44,14 +44,9 @@
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoStartEnabled, Mode=TwoWay}"
                           IsEnabled="{Binding AutoStartSupported}" VerticalAlignment="Center" />
           </Grid>
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="窗口行为" Classes="section-title" />
+          <Border Classes="divider" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
               <TextBlock Text="关闭窗口时最小化到托盘" FontSize="13.5" FontWeight="SemiBold"
                          Foreground="{DynamicResource LhTextBrush}" />
               <TextBlock Text="服务继续在后台运行，从托盘图标恢复窗口。" Classes="muted" />
@@ -63,10 +58,19 @@
       </Border>
 
       <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="更新" Classes="section-title" />
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="更新" Classes="section-title" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Classes="pill warn" IsVisible="{Binding HasUpdate}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Classes="led" />
+                <TextBlock Text="{Binding UpdateBadgeText}" Classes="pill-text" />
+              </StackPanel>
+            </Border>
+          </Grid>
+
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
               <TextBlock Text="启动时检查更新" FontSize="13.5" FontWeight="SemiBold"
                          Foreground="{DynamicResource LhTextBrush}" />
               <TextBlock Text="打开窗口后后台检查新版本，未发现更新时保持安静。" Classes="muted" />
@@ -74,8 +78,9 @@
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckUpdateOnStartup, Mode=TwoWay}"
                           VerticalAlignment="Center" />
           </Grid>
+          <Border Classes="divider" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
               <TextBlock Text="发现新版本时通知" FontSize="13.5" FontWeight="SemiBold"
                          Foreground="{DynamicResource LhTextBrush}" />
               <TextBlock Text="每个新版本在本次会话中只提醒一次。" Classes="muted" />
@@ -83,40 +88,73 @@
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding NotifyOnUpdate, Mode=TwoWay}"
                           VerticalAlignment="Center" />
           </Grid>
+          <Border Classes="divider" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
               <TextBlock Text="发现新版本后静默下载并自动安装" FontSize="13.5" FontWeight="SemiBold"
                          Foreground="{DynamicResource LhTextBrush}" />
-              <TextBlock Text="启动或后台检查发现新版本时自动下载、校验、替换并重启应用；关闭后仍需手动点击“立即更新并重启”。" Classes="muted" TextWrapping="Wrap" />
+              <TextBlock Text="启动或后台检查发现新版本时自动下载、校验、替换并重启应用；关闭后仍需手动点击“立即更新并重启”。"
+                         Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoUpdate, Mode=TwoWay}"
                           IsEnabled="{Binding SelfUpdateSupported}" VerticalAlignment="Center" />
           </Grid>
-          <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
-            <TextBlock Text="更新代理" Classes="label" VerticalAlignment="Center" />
-            <TextBox Grid.Column="1" Text="{Binding UpdateProxy, Mode=TwoWay}"
+          <Border Classes="divider" />
+
+          <StackPanel Spacing="7">
+            <TextBlock Text="更新代理（HTTP / SOCKS）" FontSize="13.5" FontWeight="SemiBold"
+                       Foreground="{DynamicResource LhTextBrush}" />
+            <TextBox Text="{Binding UpdateProxy, Mode=TwoWay}"
                      PlaceholderText="可选，例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080" />
-          </Grid>
-          <TextBlock Text="留空跟随系统代理；环境变量 LAUNCHERHUB_UPDATE_PROXY 优先。" Classes="muted" />
-          <Grid ColumnDefinitions="110,*" ColumnSpacing="10">
-            <TextBlock Text="更新源" Classes="label" VerticalAlignment="Center" />
-            <TextBox Grid.Column="1" Text="{Binding UpdateFeed, Mode=TwoWay}"
-                     PlaceholderText="留空使用默认发布源，或填写 http(s) 地址" />
-          </Grid>
-          <Border Classes="chip" Padding="12,8" IsVisible="{Binding HasUpdate}">
-            <TextBlock Text="{Binding UpdateBadgeText}" FontSize="12.5" FontWeight="SemiBold"
-                       Foreground="{DynamicResource LhAccentBrush}" />
-          </Border>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="secondary" Content="检查更新" Command="{Binding CheckUpdateCommand}"
-                    IsEnabled="{Binding !UpdateChecking}" />
-            <Button Classes="primary" Content="立即更新并重启" Command="{Binding InstallUpdateCommand}"
-                    IsVisible="{Binding SelfUpdateSupported}" />
-            <Button Classes="secondary" Content="打开发布页面"
-                    Command="{Binding OpenReleasesCommand}" />
+            <TextBlock Text="留空跟随系统代理；环境变量 LAUNCHERHUB_UPDATE_PROXY 优先。" Classes="muted" />
           </StackPanel>
+
+          <StackPanel Spacing="7">
+            <TextBlock Text="更新源" FontSize="13.5" FontWeight="SemiBold"
+                       Foreground="{DynamicResource LhTextBrush}" />
+            <TextBox Text="{Binding UpdateFeed, Mode=TwoWay}"
+                     PlaceholderText="留空使用默认发布源，或填写 http(s) 地址" />
+          </StackPanel>
+
+          <Border Classes="divider" />
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+            <StackPanel Spacing="3" VerticalAlignment="Center">
+              <TextBlock Text="下载加速镜像" FontSize="13.5" FontWeight="SemiBold"
+                         Foreground="{DynamicResource LhTextBrush}" />
+              <TextBlock Text="{Binding MirrorHintText}" Classes="muted" />
+            </StackPanel>
+            <ToggleSwitch x:Name="MirrorToggle" Grid.Column="1" IsChecked="{Binding UseUpdateMirrors, Mode=TwoWay}"
+                          VerticalAlignment="Center" />
+          </Grid>
+          <StackPanel Spacing="8" IsVisible="{Binding UseUpdateMirrors}">
+            <TextBlock Text="镜像列表（每行一个，按从上到下顺序尝试；留空使用内置默认）" Classes="muted" />
+            <TextBox x:Name="MirrorListEditor" Text="{Binding UpdateMirrors, Mode=TwoWay}"
+                     AcceptsReturn="True" TextWrapping="Wrap"
+                     MinHeight="76" MaxHeight="150"
+                     FontFamily="Cascadia Mono, JetBrains Mono, Consolas, Menlo, monospace"
+                     PlaceholderText="https://gh-proxy.com/&#x0a;https://ghfast.top/" />
+            <Border Classes="chip" Padding="10,6" HorizontalAlignment="Left">
+              <TextBlock Text="{Binding MirrorChainText}" Classes="mono" />
+            </Border>
+            <TextBlock Text="支持 https://前缀/、name=url 或含 {url} 的模板，可用 # 注释、; 分隔；GitHub 发布包与校验文件优先走镜像，全部失败后自动回退直连。环境变量 LAUNCHERHUB_UPDATE_MIRRORS 优先（off 可禁用）。"
+                       Classes="muted" />
+          </StackPanel>
+
+          <Border Classes="divider" />
+
+          <WrapPanel Orientation="Horizontal">
+            <Button Classes="secondary" Content="检查更新" Command="{Binding CheckUpdateCommand}"
+                    IsEnabled="{Binding !UpdateChecking}" Margin="0,0,8,6" />
+            <Button Classes="primary" Content="立即更新并重启" Command="{Binding InstallUpdateCommand}"
+                    IsVisible="{Binding SelfUpdateSupported}" Margin="0,0,8,6" />
+            <Button Classes="ghost" Content="打开发布页面"
+                    Command="{Binding OpenReleasesCommand}" Margin="0,0,8,6" />
+          </WrapPanel>
           <ProgressBar Minimum="0" Maximum="1" Value="{Binding SelfUpdateProgress}"
-                       Height="6" IsVisible="{Binding SelfUpdateBusy}" />
+                       Height="6" IsVisible="{Binding SelfUpdateBusy}"
+                       Foreground="{DynamicResource LhAccentBrush}"
+                       Background="{DynamicResource LhChipBrush}" />
           <TextBlock Text="{Binding SelfUpdateStatus}" Classes="muted" TextWrapping="Wrap"
                      IsVisible="{Binding HasSelfUpdateStatus}" />
           <TextBlock Text="{Binding SelfUpdateHint}" Classes="muted" TextWrapping="Wrap"
@@ -128,22 +166,22 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Text="数据位置" Classes="section-title" />
-          <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+          <Grid ColumnDefinitions="96,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="12">
             <TextBlock Text="数据目录" Classes="label" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding DataDirectory}" Classes="mono" VerticalAlignment="Center" />
-            <Button Grid.Column="2" Classes="secondary" Content="打开" Command="{Binding OpenDataDirectoryCommand}" />
+            <Button Grid.Column="2" Classes="secondary sm" Content="打开" Command="{Binding OpenDataDirectoryCommand}" />
 
             <TextBlock Grid.Row="1" Text="应用目录" Classes="label" VerticalAlignment="Center" />
             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AppsDirectory}" Classes="mono" VerticalAlignment="Center" />
-            <Button Grid.Row="1" Grid.Column="2" Classes="secondary" Content="打开" Command="{Binding OpenAppsDirectoryCommand}" />
+            <Button Grid.Row="1" Grid.Column="2" Classes="secondary sm" Content="打开" Command="{Binding OpenAppsDirectoryCommand}" />
 
             <TextBlock Grid.Row="2" Text="状态目录" Classes="label" VerticalAlignment="Center" />
             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StateDirectory}" Classes="mono" VerticalAlignment="Center" />
-            <Button Grid.Row="2" Grid.Column="2" Classes="secondary" Content="打开" Command="{Binding OpenStateDirectoryCommand}" />
+            <Button Grid.Row="2" Grid.Column="2" Classes="secondary sm" Content="打开" Command="{Binding OpenStateDirectoryCommand}" />
 
             <TextBlock Grid.Row="3" Text="日志目录" Classes="label" VerticalAlignment="Center" />
             <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding LogsDirectory}" Classes="mono" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <Button Grid.Row="3" Grid.Column="2" Classes="secondary" Content="打开" Command="{Binding OpenLogsDirectoryCommand}" />
+            <Button Grid.Row="3" Grid.Column="2" Classes="secondary sm" Content="打开" Command="{Binding OpenLogsDirectoryCommand}" />
           </Grid>
         </StackPanel>
       </Border>
@@ -151,7 +189,7 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Text="关于" Classes="section-title" />
-          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="10">
+          <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto" RowSpacing="10">
             <TextBlock Text="版本" Classes="label" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding VersionText}" Classes="value" />
             <TextBlock Grid.Row="1" Text="平台" Classes="label" VerticalAlignment="Center" />

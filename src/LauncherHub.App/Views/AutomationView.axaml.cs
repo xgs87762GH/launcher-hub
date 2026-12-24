@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using LauncherHub.App.ViewModels;
@@ -13,9 +14,46 @@ namespace LauncherHub.App.Views;
 
 public partial class AutomationView : UserControl
 {
+    private const double NarrowBreakpoint = 900;
+
+    private bool _stacked;
+
     public AutomationView()
     {
         InitializeComponent();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty)
+            ApplyLayout();
+    }
+
+    /// <summary>Stacks the state and overview cards into a single column on narrow pages.</summary>
+    private void ApplyLayout()
+    {
+        double width = Bounds.Width;
+        if (width <= 0) return;
+        bool stacked = width < NarrowBreakpoint;
+        if (stacked == _stacked) return;
+        _stacked = stacked;
+        if (stacked)
+        {
+            AutoTopGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetColumn(StateCard, 0);
+            Grid.SetRow(StateCard, 0);
+            Grid.SetColumn(StatusCard, 0);
+            Grid.SetRow(StatusCard, 1);
+        }
+        else
+        {
+            AutoTopGrid.ColumnDefinitions = new ColumnDefinitions("1.2*,*");
+            Grid.SetColumn(StateCard, 0);
+            Grid.SetRow(StateCard, 0);
+            Grid.SetColumn(StatusCard, 1);
+            Grid.SetRow(StatusCard, 0);
+        }
     }
 
     private void RunRule_Click(object? sender, RoutedEventArgs e)

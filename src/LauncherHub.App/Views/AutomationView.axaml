@@ -5,7 +5,7 @@
              x:Class="LauncherHub.App.Views.AutomationView"
              x:DataType="vm:AutomationViewModel">
   <ScrollViewer>
-    <StackPanel Margin="32,26,32,32" Spacing="16">
+    <StackPanel Margin="30,24,30,34" Spacing="16">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <StackPanel Spacing="4">
           <TextBlock Text="自动化" Classes="page-title" />
@@ -13,68 +13,116 @@
                      Classes="page-subtitle" />
           <TextBlock Text="{Binding Subtitle}" Classes="label" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Classes="primary" Content="启用 / 停用" Command="{Binding ToggleEnabledCommand}" />
-          <Button Classes="secondary" Content="暂停 1 小时" Command="{Binding PauseCommand}" />
-          <Button Classes="secondary" Content="恢复" Command="{Binding ResumeCommand}" />
-          <Button Classes="secondary" Content="刷新" Command="{Binding ReloadCommand}" />
-          <Button Classes="secondary" Content="打开配置目录" Command="{Binding OpenConfigDirectoryCommand}" />
-        </StackPanel>
+        <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Classes="primary sm" Content="启用 / 停用" Command="{Binding ToggleEnabledCommand}"
+                  Margin="0,0,8,0" />
+          <Button Classes="secondary sm" Content="暂停 1 小时" Command="{Binding PauseCommand}"
+                  Margin="0,0,8,0" />
+          <Button Classes="secondary sm" Content="恢复" Command="{Binding ResumeCommand}"
+                  Margin="0,0,8,0" />
+          <Button Classes="secondary sm" Content="刷新" Command="{Binding ReloadCommand}"
+                  Margin="0,0,8,0" />
+          <Button Classes="ghost sm" Content="打开配置目录" Command="{Binding OpenConfigDirectoryCommand}" />
+        </WrapPanel>
       </Grid>
 
-      <Border Classes="card" Padding="18,15">
-        <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="总开关状态" Classes="section-title" />
-            <Border Classes="chip">
-              <TextBlock Text="{Binding StateText}" FontSize="12"
-                         Foreground="{DynamicResource LhAccentBrush}" />
-            </Border>
+      <Grid x:Name="AutoTopGrid" ColumnDefinitions="1.2*,*" RowDefinitions="Auto,Auto"
+            ColumnSpacing="16" RowSpacing="16">
+        <Border x:Name="StateCard" Grid.Row="0" Grid.Column="0" Classes="card">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="总开关" Classes="section-title" VerticalAlignment="Center" />
+              <Border Grid.Column="1" Classes="pill"
+                      Classes.ok="{Binding IsEnabledState}"
+                      Classes.warn="{Binding IsPausedState}"
+                      Classes.off="{Binding IsDisabledState}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Ellipse Classes="led" />
+                  <TextBlock Text="{Binding StateText}" Classes="pill-text" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding EngineText}" Classes="value" />
+              <TextBlock Text="{Binding PausedText}" Classes="muted" />
+              <TextBlock Text="{Binding ActionMessage}" Classes="muted"
+                         IsVisible="{Binding HasActionMessage}" />
+              <TextBlock Text="{Binding ErrorText}" Classes="value"
+                         Foreground="{DynamicResource LhDangerBrush}"
+                         IsVisible="{Binding HasError}" />
+            </StackPanel>
           </StackPanel>
-          <TextBlock Text="{Binding EngineText}" Classes="muted" />
-          <TextBlock Text="{Binding PausedText}" Classes="muted" />
-          <TextBlock Text="{Binding ActionMessage}" Classes="value" IsVisible="{Binding HasActionMessage}" />
-          <TextBlock Text="{Binding ErrorText}" Classes="value"
-                     Foreground="{DynamicResource LhDangerBrush}" IsVisible="{Binding HasError}" />
-        </StackPanel>
-      </Border>
+        </Border>
+
+        <Border x:Name="StatusCard" Grid.Row="0" Grid.Column="1" Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Text="运行概览" Classes="section-title" />
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="9">
+              <TextBlock Text="引擎" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding EngineText}" Classes="mono" HorizontalAlignment="Right" />
+              <TextBlock Grid.Row="1" Text="暂停" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PausedText}" Classes="mono" HorizontalAlignment="Right" />
+              <TextBlock Grid.Row="2" Text="规则 / 场景" Classes="label" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                <TextBlock Text="{Binding Rules.Count}" Classes="mono" />
+                <TextBlock Text="/" Classes="mono" Foreground="{DynamicResource LhTextDimBrush}" />
+                <TextBlock Text="{Binding Scenes.Count}" Classes="mono" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
 
       <Border Classes="card">
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="12">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <TextBlock Text="规则" Classes="section-title" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="secondary" Content="新建规则" FontSize="12" Padding="12,5"
-                    Click="OnAddRuleClick" />
-            <TextBlock Grid.Column="2" Text="{Binding Rules.Count, StringFormat='{}{0} 条'}" Classes="muted"
-                       VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="规则" Classes="section-title" VerticalAlignment="Center" />
+              <Border Classes="chip" Padding="8,2">
+                <TextBlock Text="{Binding Rules.Count, StringFormat='{}{0} 条'}" FontSize="11"
+                           Foreground="{DynamicResource LhTextMutedBrush}" />
+              </Border>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="secondary sm" Content="＋ 新建规则" Click="OnAddRuleClick" />
           </Grid>
           <TextBlock Text="还没有自动化规则。点击“新建规则”创建第一条规则。"
                      Classes="muted" IsVisible="{Binding !HasRules}" />
           <ItemsControl ItemsSource="{Binding Rules}" IsVisible="{Binding HasRules}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="auto:AutomationItemSummary">
-                <Border Padding="12,10" Margin="0,0,0,6"
-                        Background="{DynamicResource LhChipBrush}" CornerRadius="9">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel Spacing="3">
-                      <TextBlock Text="{Binding Name}" Classes="item-title" />
+                <Border Background="{DynamicResource LhChipBrush}"
+                        BorderBrush="{DynamicResource LhBorderBrush}" BorderThickness="1"
+                        CornerRadius="14" Padding="14,12" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="13">
+                    <Border Width="38" Height="38" CornerRadius="11" VerticalAlignment="Center"
+                            Background="{DynamicResource LhAccentSoftBrush}">
+                      <PathIcon Width="18" Height="18" Foreground="{DynamicResource LhAccentBrush}"
+                                Data="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2V7h2v10z" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" Classes="item-title" TextWrapping="Wrap" />
                       <TextBlock Text="{Binding Trigger}" Classes="muted" />
-                      <TextBlock Text="{Binding TargetText}" Classes="label" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding TargetText}" Classes="label" />
+                        <Border Classes="chip" Padding="7,1">
+                          <TextBlock Text="{Binding ActionText}" FontSize="11"
+                                     Foreground="{DynamicResource LhTextMutedBrush}" />
+                        </Border>
+                      </StackPanel>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
-                      <Border Classes="chip" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding ActionText}" FontSize="11.5"
-                                   Foreground="{DynamicResource LhTextMutedBrush}" />
+                    <StackPanel Grid.Column="2" Spacing="7" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Border Classes="pill" HorizontalAlignment="Right"
+                              Classes.ok="{Binding Enabled}" Classes.off="{Binding !Enabled}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Ellipse Classes="led" />
+                          <TextBlock Text="启用" Classes="pill-text" IsVisible="{Binding Enabled}" />
+                          <TextBlock Text="停用" Classes="pill-text" IsVisible="{Binding !Enabled}" />
+                        </StackPanel>
                       </Border>
-                      <TextBlock Text="{Binding Enabled, StringFormat='启用: {0}'}" Classes="label"
-                                 HorizontalAlignment="Right" />
                       <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                        <Button Classes="secondary" Content="运行" FontSize="12" Padding="10,4"
-                                Click="RunRule_Click" />
-                        <Button Classes="secondary" Content="编辑" FontSize="12" Padding="10,4"
-                                Click="OnEditRuleClick" />
-                        <Button Classes="secondary" Content="删除" FontSize="12" Padding="10,4"
-                                Click="OnDeleteRuleClick" />
+                        <Button Classes="secondary sm" Content="运行" Click="RunRule_Click" />
+                        <Button Classes="secondary sm" Content="编辑" Click="OnEditRuleClick" />
+                        <Button Classes="ghost sm" Content="删除" Click="OnDeleteRuleClick" />
                       </StackPanel>
                     </StackPanel>
                   </Grid>
@@ -86,36 +134,48 @@
       </Border>
 
       <Border Classes="card">
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="12">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <TextBlock Text="手动场景" Classes="section-title" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="secondary" Content="新建场景" FontSize="12" Padding="12,5"
-                    Click="OnAddSceneClick" />
-            <TextBlock Grid.Column="2" Text="{Binding Scenes.Count, StringFormat='{}{0} 个'}" Classes="muted"
-                       VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="手动场景" Classes="section-title" VerticalAlignment="Center" />
+              <Border Classes="chip" Padding="8,2">
+                <TextBlock Text="{Binding Scenes.Count, StringFormat='{}{0} 个'}" FontSize="11"
+                           Foreground="{DynamicResource LhTextMutedBrush}" />
+              </Border>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="secondary sm" Content="＋ 新建场景" Click="OnAddSceneClick" />
           </Grid>
           <TextBlock Text="还没有手动场景。点击“新建场景”创建一组需要一次执行的目标。"
                      Classes="muted" IsVisible="{Binding !HasScenes}" />
           <ItemsControl ItemsSource="{Binding Scenes}" IsVisible="{Binding HasScenes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="auto:AutomationItemSummary">
-                <Border Padding="12,10" Margin="0,0,0,6"
-                        Background="{DynamicResource LhChipBrush}" CornerRadius="9">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <StackPanel Spacing="3">
-                      <TextBlock Text="{Binding Name}" Classes="item-title" />
+                <Border Background="{DynamicResource LhChipBrush}"
+                        BorderBrush="{DynamicResource LhBorderBrush}" BorderThickness="1"
+                        CornerRadius="14" Padding="14,12" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="13">
+                    <Border Width="38" Height="38" CornerRadius="11" VerticalAlignment="Center"
+                            Background="{DynamicResource LhSuccessSoftBrush}">
+                      <PathIcon Width="18" Height="18" Foreground="{DynamicResource LhSuccessBrush}"
+                                Data="M5 3v18l7-5 7 5V3z" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" Classes="item-title" TextWrapping="Wrap" />
                       <TextBlock Text="{Binding TargetText}" Classes="muted" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Right">
-                      <TextBlock Text="{Binding Enabled, StringFormat='启用: {0}'}" Classes="label"
-                                 HorizontalAlignment="Right" />
+                    <StackPanel Grid.Column="2" Spacing="7" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Border Classes="pill" HorizontalAlignment="Right"
+                              Classes.ok="{Binding Enabled}" Classes.off="{Binding !Enabled}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Ellipse Classes="led" />
+                          <TextBlock Text="启用" Classes="pill-text" IsVisible="{Binding Enabled}" />
+                          <TextBlock Text="停用" Classes="pill-text" IsVisible="{Binding !Enabled}" />
+                        </StackPanel>
+                      </Border>
                       <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                        <Button Classes="secondary" Content="运行" FontSize="12" Padding="10,4"
-                                Click="RunScene_Click" />
-                        <Button Classes="secondary" Content="编辑" FontSize="12" Padding="10,4"
-                                Click="OnEditSceneClick" />
-                        <Button Classes="secondary" Content="删除" FontSize="12" Padding="10,4"
-                                Click="OnDeleteSceneClick" />
+                        <Button Classes="primary sm" Content="运行" Click="RunScene_Click" />
+                        <Button Classes="secondary sm" Content="编辑" Click="OnEditSceneClick" />
+                        <Button Classes="ghost sm" Content="删除" Click="OnDeleteSceneClick" />
                       </StackPanel>
                     </StackPanel>
                   </Grid>
