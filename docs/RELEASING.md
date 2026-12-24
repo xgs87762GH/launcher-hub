@@ -80,13 +80,16 @@ Get-Content dist\release-notes.md -Encoding UTF8
 不跑 `release.ps1` 时：
 
 ```powershell
-# 1. 三处版本号改为同一版本
+# 1. 四处版本号改为同一版本
 #    src\Core\HubInfo.cs
 #    src\App\AssemblyInfo.cs
 #    src\Cli\AssemblyInfo.cs
+#    Directory.Build.props
 
-# 2. 构建与测试
-.\build.ps1 -Target setup
+# 2. 构建与测试（先把自包含 Avalonia 负载嵌入安装包）
+.\tools\publish-avalonia.ps1 -Runtime win-x64 -SelfContained -Output build\avalonia-installer-payload
+Compress-Archive -Path build\avalonia-installer-payload\* -DestinationPath build\avalonia-installer.zip -Force
+.\build.ps1 -Target setup -AvaloniaZip build\avalonia-installer.zip
 .\tools\make-portable.ps1 -SkipBuild
 .\tests\smoke.ps1
 .\tests\dashboard.ps1
